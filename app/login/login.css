@@ -1,0 +1,95 @@
+#studio.login {
+  display: grid;
+  place-items: center;
+  height: auto;
+  min-height: 100dvh;
+  padding: 24px 16px;
+}
+
+#studio .login-panel {
+  width: min(100%, 448px);
+  height: auto;
+  scrollbar-gutter: auto;
+  padding: clamp(30px, 5vw, 42px) clamp(22px, 5vw, 40px);
+  text-align: center;
+}
+
+#studio .login-panel .brand {
+  justify-content: center;
+  margin-bottom: 32px;
+}
+
+#studio .login-panel h1 {
+  font-size: clamp(30px, 4vw, 36px);
+  font-weight: 750;
+  margin-bottom: 8px;
+}
+
+#studio .login-panel p {
+  color: var(--dim);
+  font-size: 14px;
+}
+
+#studio .login-panel form {
+  display: grid;
+  gap: 20px;
+  text-align: left;
+  margin: 30px 0 24px;
+}
+
+#studio .login-panel label {
+  display: block;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+
+#studio .login-input {
+  display: flex;
+  align-items: center;
+  position: relative;
+  color: var(--dim);
+}
+
+#studio .login-input > svg {
+  position: absolute;
+  left: 15px;
+  pointer-events: none;
+}
+
+#studio .login-input input {
+  padding: 13px 46px;
+  color: var(--ink);
+  font-size: 16px;
+  border-color: var(--edge);
+}
+
+#studio .login-input input::placeholder {
+  color: color-mix(in srgb, var(--dim) 80%, transparent);
+}
+
+#studio .login-input .icon {
+  position: absolute;
+  right: 4px;
+  padding: 12px;
+}
+
+#studio .login-panel .pill {
+  min-height: 50px;
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+#studio .login-panel .pill:disabled {
+  cursor: wait;
+  opacity: 0.8;
+}
+
+#studio .login-panel [role="alert"] {
+  color: #ffcebf;
+  font-weight: 600;
+}
+
+#studio .login-panel input[aria-invalid="true"] {
+  border-color: var(--urgent);
+}

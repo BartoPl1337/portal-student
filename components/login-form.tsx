@@ -1,137 +1,145 @@
-"use client"
-import React from "react"
-import { z } from "zod"
-import { useForm } from "@tanstack/react-form"
-import { toast } from "sonner"
-import { Field, FieldError, FieldGroup, FieldLabel } from "./ui/field"
-import { Input } from "./ui/input"
-import { Button } from "./ui/button"
-import { Lock, MailIcon } from "lucide-react"
-import { authClient } from "@/lib/auth-client"
-import { useRouter } from "next/navigation"
+"use client";
+
+import { useState } from "react";
+import { useForm } from "@tanstack/react-form";
+import { Eye, EyeOff, Layers, LockKeyhole, Mail } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { z } from "zod";
+import { authClient } from "@/lib/auth-client";
+import { usePreferences } from "./portal-preferences";
 
 const formSchema = z.object({
-    password: z.string().min(8, "Hasło musi mieć co najmniej 8 znaków"),
-    email: z.string().email("Niepoprawny email"),
-})
-const LoginForm = () => {
-    const router = useRouter()
-    const form = useForm({
-        defaultValues: {
-            password: "",
-            email: "",
-        },
-        validators: {
-            onSubmit: formSchema,
-        },
-        onSubmit: async ({ value }) => {
-            // toast("You submitted the following values:", {
-            //     description: (
-            //         <pre className="mt-2 w-[320px] overflow-x-auto rounded-md bg-code p-4 text-code-foreground">
-            //             <code>{JSON.stringify(value, null, 2)}</code>
-            //         </pre>
-            //     ),
-            //     position: "bottom-right",
-            //     classNames: {
-            //         content: "flex flex-col gap-2",
-            //     },
-            //     style: {
-            //         "--border-radius": "calc(var(--radius)  + 4px)",
-            //     } as React.CSSProperties,
-            // })
-            await authClient.signIn.email({
-                email: value.email,
-                password: value.password,
-            },
-                {
-                    onSuccess: () => {
-                        toast.success("Zalogowano pomyślnie")
-                        form.reset()
-                        router.push("/")
-                    },
-                    onError: () => {
-                        toast.error("Nieprawidłowy email lub hasło")
-                    }
-                }
-            )
-        },
+  email: z.email("Podaj poprawny adres e-mail."),
+  password: z.string().min(8, "Hasło musi mieć co najmniej 8 znaków."),
+});
 
-    })
-    return (
-        <div className='mt-2 flex flex-col gap-6'>
-            <form
-                id="login-form"
-                onSubmit={(e) => {
-                    e.preventDefault()
-                    form.handleSubmit()
-                }}
-            >
-                <FieldGroup>
-                    <form.Field
-                        name="email"
-                        children={(field) => {
-                            const isInvalid =
-                                field.state.meta.isTouched && !field.state.meta.isValid
-                            return (
-                                <Field data-invalid={isInvalid}>
-                                    <FieldLabel htmlFor={field.name} className='text-sm font-semibold'>Adres email</FieldLabel>
-                                    <div className='relative'>
-                                        <Input
-                                            id={field.name}
-                                            name={field.name}
-                                            value={field.state.value}
-                                            onBlur={field.handleBlur}
-                                            onChange={(e) => field.handleChange(e.target.value)}
-                                            aria-invalid={isInvalid}
-                                            type="email"
-                                            placeholder="email@student.pl"
-                                            className='pl-8 h-10'
-                                        />
-                                        <MailIcon className='w-4 h-4 text-secondary absolute left-2 top-1/2 -translate-y-1/2' />
-                                    </div>
-                                    {isInvalid && (
-                                        <FieldError errors={field.state.meta.errors} />
-                                    )}
-                                </Field>
-                            )
-                        }}
-                    />
-                    <form.Field
-                        name="password"
-                        children={(field) => {
-                            const isInvalid =
-                                field.state.meta.isTouched && !field.state.meta.isValid
-                            return (
-                                <Field data-invalid={isInvalid}>
-                                    <FieldLabel htmlFor={field.name} className='text-sm font-semibold'>Hasło</FieldLabel>
-                                    <div className='relative'>
-                                        <Lock className='w-4 h-4 text-secondary absolute left-2 top-1/2 -translate-y-1/2' />
-                                        <Input
-                                            id={field.name}
-                                            name={field.name}
-                                            value={field.state.value}
-                                            onBlur={field.handleBlur}
-                                            onChange={(e) => field.handleChange(e.target.value)}
-                                            aria-invalid={isInvalid}
-                                            type="password"
-                                            placeholder="********"
-                                            className='pl-8 h-10'
-                                        />
-                                    </div>
-                                    {isInvalid && (
-                                        <FieldError errors={field.state.meta.errors} />
-                                    )}
-                                </Field>
-                            )
-                        }}
-                    />
-                </FieldGroup>
-            </form>
-            <Button type="submit" form="login-form" className='w-full h-14 font-bold text-lg'>
-                Zaloguj się
-            </Button>
+export default function LoginForm() {
+  const { style, prefs } = usePreferences();
+  const router = useRouter();
+  const [visible, setVisible] = useState(false);
+  const [error, setError] = useState("");
+  const [redirecting, setRedirecting] = useState(false);
+  const form = useForm({
+    defaultValues: { email: "", password: "" },
+    validators: { onSubmit: formSchema },
+    onSubmit: async ({ value }) => {
+      const unavailable =
+        "Nie udało się zalogować. Spróbuj ponownie za chwilę.";
+      try {
+        const { error } = await authClient.signIn.email(value);
+        if (error) {
+          setError(
+            error.status === 401
+              ? "Nieprawidłowy adres e-mail lub hasło."
+              : unavailable,
+          );
+          return;
+        }
+        setRedirecting(true);
+        router.replace("/");
+      } catch {
+        setError(unavailable);
+      }
+    },
+  });
+
+  return (
+    <main
+      id="studio"
+      className="login"
+      data-wall={prefs.wall}
+      style={style}
+      lang="pl"
+    >
+      <section className="work login-panel" aria-labelledby="login-title">
+        <div className="brand">
+          <Layers aria-hidden />
+          Student Portal
         </div>
-    )
+        <h1 id="login-title">Witaj ponownie</h1>
+        <p>Zaloguj się do swojego konta studenckiego.</p>
+        <form
+          noValidate
+          onChange={() => setError("")}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setError("");
+            void form.handleSubmit();
+          }}
+        >
+          {(["email", "password"] as const).map((name) => {
+            const password = name === "password";
+            const Icon = password ? LockKeyhole : Mail;
+            return (
+              <form.Field key={name} name={name}>
+                {(field) => {
+                  const message = field.state.meta.errors[0]?.message;
+                  return (
+                    <div>
+                      <label htmlFor={name}>
+                        {password ? "Hasło" : "Adres e-mail"}
+                      </label>
+                      <div className="login-input">
+                        <Icon aria-hidden />
+                        <input
+                          id={name}
+                          name={name}
+                          type={
+                            password ? (visible ? "text" : "password") : "email"
+                          }
+                          autoComplete={
+                            password ? "current-password" : "username"
+                          }
+                          placeholder={
+                            password ? "Wpisz hasło" : "email@student.pl"
+                          }
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) =>
+                            field.handleChange(event.target.value)
+                          }
+                          required
+                          aria-invalid={!!message}
+                          aria-describedby={
+                            message ? name + "-error" : undefined
+                          }
+                        />
+                        {password && (
+                          <button
+                            type="button"
+                            className="icon"
+                            aria-label={visible ? "Ukryj hasło" : "Pokaż hasło"}
+                            onClick={() => setVisible(!visible)}
+                          >
+                            {visible ? <EyeOff /> : <Eye />}
+                          </button>
+                        )}
+                      </div>
+                      {message && (
+                        <small id={name + "-error"} role="alert">
+                          {message}
+                        </small>
+                      )}
+                    </div>
+                  );
+                }}
+              </form.Field>
+            );
+          })}
+          {error && <p role="alert">{error}</p>}
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(submitting) => (
+              <button
+                className="pill"
+                type="submit"
+                disabled={submitting || redirecting}
+              >
+                {submitting || redirecting ? "Logowanie…" : "Zaloguj się"}
+              </button>
+            )}
+          </form.Subscribe>
+        </form>
+      </section>
+    </main>
+  );
 }
-
-export default LoginForm
