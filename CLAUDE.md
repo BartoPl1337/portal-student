@@ -5,3 +5,5 @@ When working on Convex code, **always read `convex/_generated/ai/guidelines.md` 
 
 Convex agent skills for common tasks can be installed by running `npx convex ai-files install`.
 <!-- convex-ai-end -->
+
+For portal UI work, follow the Student Portal UI section in [AGENTS.md](./AGENTS.md).
