@@ -83,12 +83,9 @@
 }
 
 #studio {
-  font:
-    15px/1.45 -apple-system,
-    BlinkMacSystemFont,
-    "Helvetica Neue",
-    Arial,
-    sans-serif;
+  font-family: var(--font-manrope), sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
   letter-spacing: -0.15px;
   color: var(--ink);
   overflow: hidden;
@@ -597,7 +594,7 @@
     border: 1px solid var(--edge);
     padding: 7px 12px;
     border-radius: 12px;
-    font: 500 13px system-ui;
+    font: 500 13px var(--font-manrope), sans-serif;
     pointer-events: none;
     z-index: 6;
   }
@@ -641,7 +638,7 @@
   width: 16px;
 }
 #studio kbd {
-  font: 12px system-ui;
+  font: 12px var(--font-manrope), sans-serif;
   background: var(--hover);
   padding: 2px 6px;
   border-radius: 6px;
