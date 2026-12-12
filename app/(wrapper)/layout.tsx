@@ -1,10 +1,10 @@
 import SidebarWrapper from "@/components/sidebar-wrapper";
-import { redirect } from "next/navigation";
+import "@/components/dashboard.css";
 
 export default async function RootLayout({
-	children,
+  children,
 }: Readonly<{
-	children: React.ReactNode;
+  children: React.ReactNode;
 }>) {
-	return <SidebarWrapper>{children}</SidebarWrapper>;
+  return <SidebarWrapper>{children}</SidebarWrapper>;
 }
