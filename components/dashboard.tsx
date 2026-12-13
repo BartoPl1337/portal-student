@@ -6,138 +6,79 @@ import {
   chip,
   primaryButton,
   sectionHeader,
+  heading,
+  newsSpacing,
 } from "./portal-styles";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { CreateEvent, DayOptions } from "./event-form";
 import {
   ArrowUpRight,
   Check,
-  ChevronRight,
   Circle,
   CircleCheck,
   Clock3,
-  LogOut,
   Plus,
-  SlidersHorizontal,
 } from "lucide-react";
-import { useState } from "react";
-import { authClient } from "@/lib/auth-client";
+import { Notices } from "./notices";
 import { Shortcuts } from "./app-sidebar";
 import {
   dateLabel,
-  navigation,
-  news,
   rooms,
   tasks,
-  weekdays,
+  today,
+  clock,
   type Entry,
 } from "./portal-data";
 import { usePortal } from "./sidebar-wrapper";
 
-const heading = "mb-[25px] compact:mb-[18px] short:mb-[18px]";
 const sectionLink =
   "rounded-[9px] p-[7px] text-[13px] text-accent mobile:text-[12px] [&_svg]:size-4";
-const newsSpacing = "mt-[27px] compact:mt-[18px] short:mt-3.5";
-const eventField = cn(field, "mt-[5px]");
 
-const today = 12;
-const clock = "09:55";
 function minutes(time: string) {
   const [hours, minutes] = time.split(":").map(Number);
   return hours * 60 + minutes;
 }
 
-function DayOptions() {
-  return weekdays.map((name, index) => (
-    <option key={name} value={index + 11}>
-      {dateLabel(index + 11)}
-    </option>
-  ));
-}
+function EventDetails({ entry }: { entry: Entry }) {
+  const { open, setEvents, setDay } = usePortal();
+  const { day, start, end, detail, room, id } = entry;
 
-function CreateEvent({ day }: { day: number }) {
-  const { setEvents, setDay, open } = usePortal();
-  const router = useRouter();
-  const [error, setError] = useState("");
+  function remove() {
+    setEvents((previous) => previous.filter((item) => item.id !== id));
+    open(null);
+  }
+
   return (
-    <form
-      className="flex flex-col gap-3.5 [&_label]:min-w-0 [&_label]:flex-1 [&_label]:text-[14px]"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        const name = String(data.get("name")).trim();
-        const start = String(data.get("start"));
-        const end = String(data.get("end"));
-        const selected = Number(data.get("day"));
-        if (!name) return setError("Podaj nazwę wydarzenia.");
-        if (end <= start)
-          return setError("Koniec musi być później niż początek.");
-        const entry = {
-          id: crypto.randomUUID(),
-          day: selected,
-          start,
-          end,
-          name,
-          detail: "Własne wydarzenie",
-        };
-        setEvents((previous) => [...previous, entry]);
-        setDay(selected);
-        open(null);
-        if (selected !== today) router.push("/calendar");
-      }}
-    >
-      <label>
-        Nazwa
-        <input
-          className={eventField}
-          autoFocus
-          name="name"
-          required
-          maxLength={65}
-          placeholder="Np. Nauka do kolokwium"
-        />
-      </label>
-      <label>
-        Dzień
-        <select className={eventField} name="day" defaultValue={day}>
-          <DayOptions />
-        </select>
-      </label>
-      <div className="flex items-center gap-2.5">
-        <label>
-          Od
-          <input
-            className={eventField}
-            type="time"
-            required
-            name="start"
-            defaultValue="16:00"
-          />
-        </label>
-        <label>
-          Do
-          <input
-            className={eventField}
-            type="time"
-            required
-            name="end"
-            defaultValue="16:45"
-          />
-        </label>
-      </div>
-      <small role="alert">
-        {error || "Wydarzenie będzie widoczne do odświeżenia strony."}
-      </small>
-      <button className={cn(primaryButton, "mt-1.5")}>
-        Dodaj do kalendarza
-      </button>
-    </form>
+    <>
+      <p>
+        {day} maja, {start}–{end}
+        <br />
+        {detail}
+      </p>
+      {id ? (
+        <button className={chip} onClick={remove}>
+          Usuń własne wydarzenie
+        </button>
+      ) : room !== undefined ? (
+        <Link className={primaryButton} href={`/courses#room-${room}`}>
+          Otwórz pokój
+        </Link>
+      ) : (
+        <Link
+          className={primaryButton}
+          href="/calendar"
+          onClick={() => setDay(day)}
+        >
+          Otwórz kalendarz
+        </Link>
+      )}
+    </>
   );
 }
 
 function Agenda({ entries }: { entries: Entry[] }) {
-  const { open, setEvents, setDay } = usePortal();
+  const { open } = usePortal();
   const next = entries.find(
     (entry) => entry.day === today && entry.start >= clock,
   );
@@ -147,49 +88,12 @@ function Agenda({ entries }: { entries: Entry[] }) {
     const { day, start, end, name, detail, room, id } = entry;
     const past = day < today || (day === today && end <= clock);
     const upcoming = entry === next;
-    function show() {
-      open({
-        title: name,
-        body: (
-          <>
-            <p>
-              {day} maja, {start}–{end}
-              <br />
-              {detail}
-            </p>
-            {id ? (
-              <button
-                className={chip}
-                onClick={() => {
-                  setEvents((previous) =>
-                    previous.filter((item) => item.id !== id),
-                  );
-                  open(null);
-                }}
-              >
-                Usuń własne wydarzenie
-              </button>
-            ) : room !== undefined ? (
-              <Link className={primaryButton} href={`/courses#room-${room}`}>
-                Otwórz pokój
-              </Link>
-            ) : (
-              <Link
-                className={primaryButton}
-                href="/calendar"
-                onClick={() => setDay(day)}
-              >
-                Otwórz kalendarz
-              </Link>
-            )}
-          </>
-        ),
-      });
-    }
     return (
       <button
         key={id ?? `${day}-${start}`}
-        onClick={show}
+        onClick={() =>
+          open({ title: name, body: <EventDetails entry={entry} /> })
+        }
         className={cn(
           row,
           "min-h-[77px] gap-[15px] compact:min-h-[70px] compact:gap-[9px] short:min-h-[66px] mobile:text-[14px]",
@@ -228,24 +132,6 @@ function Agenda({ entries }: { entries: Entry[] }) {
   });
 }
 
-function Notices() {
-  const { notice } = usePortal();
-  return news.map((item, index) => (
-    <button
-      id={`news-${index}`}
-      key={item[0]}
-      className={cn(
-        row,
-        "min-h-[47px] justify-between text-[14px] compact:min-h-[42px] short:min-h-10",
-      )}
-      onClick={() => notice(item)}
-    >
-      {item[0]}
-      <ChevronRight />
-    </button>
-  ));
-}
-
 function Deadlines() {
   const { done, setDone } = usePortal();
   return (
@@ -256,7 +142,7 @@ function Deadlines() {
           {done.length} z {tasks.length} ukończone
         </small>
       </div>
-      {tasks.map(([name, course, date], index) => {
+      {tasks.map(({ name, course, date, urgent }) => {
         const checked = done.includes(name);
         return (
           <button
@@ -283,7 +169,7 @@ function Deadlines() {
             </span>
             <span
               className={
-                index === 0
+                urgent
                   ? "text-[13px] font-semibold whitespace-nowrap text-urgent"
                   : ""
               }
@@ -307,95 +193,12 @@ function Deadlines() {
   );
 }
 
-function Preview({ path }: { path: string }) {
-  const { customize, user } = usePortal();
-  switch (path) {
-    case "/announcements":
-      return (
-        <div className={newsSpacing}>
-          <Notices />
-        </div>
-      );
-    case "/courses":
-    case "/materials":
-      return rooms.map(({ name, icon: Icon, files }, index) => (
-        <section
-          className="rounded-[17px] p-[18px] target:bg-active"
-          id={`room-${index}`}
-          key={name}
-        >
-          <h2 className="flex items-center gap-2.5">
-            <Icon />
-            {name}
-          </h2>
-          <p className="mt-2 text-dim">{files.join(" · ")}</p>
-        </section>
-      ));
-    case "/profile":
-      return (
-        <>
-          <h2>{user?.name || "Jan Kowalski"}</h2>
-          <small>{user?.email || "Informatyka · Grupa 2"}</small>
-          <Link className={row} href="/settings">
-            Ustawienia
-          </Link>
-          {user ? (
-            <button
-              className={row}
-              onClick={() =>
-                authClient.signOut({
-                  fetchOptions: {
-                    onSuccess: () => window.location.assign("/login"),
-                  },
-                })
-              }
-            >
-              <LogOut />
-              Wyloguj się
-            </button>
-          ) : (
-            <Link className={row} href="/login">
-              Zaloguj się
-            </Link>
-          )}
-        </>
-      );
-    case "/settings":
-      return (
-        <button className={row} onClick={customize}>
-          <SlidersHorizontal />
-          Wygląd i nawigacja
-        </button>
-      );
-    default:
-      return (
-        <>
-          <p className="py-6 text-dim">Ten moduł nie jest jeszcze dostępny.</p>
-          <Link className={chip} href="/">
-            Wróć do planu dnia
-          </Link>
-        </>
-      );
-  }
-}
-
-export default function Dashboard() {
-  const path = usePathname();
+export default function Dashboard({ home = true }: { home?: boolean }) {
   const { events, day, setDay, open } = usePortal();
-  const home = path === "/";
   const selected = home ? today : day;
   const entries = events
     .filter((entry) => entry.day === selected)
     .sort((first, second) => first.start.localeCompare(second.start));
-  if (!home && path !== "/calendar")
-    return (
-      <>
-        <h1 className={heading}>
-          {navigation.find((item) => item.href === path)?.label}
-        </h1>
-        <Preview path={path} />
-      </>
-    );
   return (
     <>
       <div className={cn(heading, "flex items-center gap-2.5")}>

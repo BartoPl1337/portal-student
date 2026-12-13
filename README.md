@@ -7,6 +7,17 @@ This project aims to simulate a real university platform that helps students org
 
 ---
 
+## Local development
+
+Use Bun with the committed `bun.lock`. With Convex configured in `.env.local`, start the frontend with the following commands.
+
+```sh
+bun install --frozen-lockfile
+bun run dev:frontend
+```
+
+Run `bun run dev` to start both the frontend and Convex. Use `bun run lint`, `bun run tsc --noEmit` and `bun run build` to check the project.
+
 ## 📌 Project Overview
 
 Computer Science Student Portal is a full-stack web application that integrates organizational, educational, and social features for university students.
@@ -30,7 +41,7 @@ The project demonstrates modern web development practices including role-based a
 - TypeScript
 - TailwindCSS
 - shadcn/ui
-- TanStack Query
+- TanStack Form and Zod
 - dnd-kit
 
 ### Backend

@@ -1,6 +1,6 @@
 import SidebarWrapper from "@/components/sidebar-wrapper";
 
-export default async function RootLayout({
+export default function PortalLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;

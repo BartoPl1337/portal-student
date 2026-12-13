@@ -1,15 +1,12 @@
 "use client";
 
-import {
-  portal,
-  panel,
-  brand,
-  primaryButton,
-  field as inputStyles,
-} from "./portal-styles";
+import { portal, panel, brand } from "./portal-styles";
+import { PortalField, PortalInput, SubmitButton } from "./portal-form";
+import { FieldError } from "./ui/field";
+import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import { useForm } from "@tanstack/react-form";
+import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { Eye, EyeOff, Layers, LockKeyhole, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
@@ -21,18 +18,57 @@ const formSchema = z.object({
   password: z.string().min(8, "Hasło musi mieć co najmniej 8 znaków."),
 });
 
-export default function LoginForm() {
-  const { style, prefs } = usePreferences();
+const loginFields = [
+  {
+    name: "email",
+    label: "Adres e-mail",
+    icon: Mail,
+    autoComplete: "username",
+    placeholder: "email@student.pl",
+  },
+  {
+    name: "password",
+    label: "Hasło",
+    icon: LockKeyhole,
+    autoComplete: "current-password",
+    placeholder: "Wpisz hasło",
+  },
+] as const;
+
+const unavailable = "Nie udało się zalogować. Spróbuj ponownie za chwilę.";
+
+function PasswordToggle({
+  visible,
+  onClick,
+}: {
+  visible: boolean;
+  onClick: () => void;
+}) {
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="absolute right-1 size-auto rounded-full p-3 hover:bg-hover hover:text-dim focus-visible:outline-solid focus-visible:ring-0"
+      aria-label={visible ? "Ukryj hasło" : "Pokaż hasło"}
+      onClick={onClick}
+    >
+      <Icon className="size-[19px]" />
+    </Button>
+  );
+}
+
+function CredentialsForm() {
   const router = useRouter();
   const [visible, setVisible] = useState(false);
   const [error, setError] = useState("");
   const [redirecting, setRedirecting] = useState(false);
   const form = useForm({
     defaultValues: { email: "", password: "" },
-    validators: { onSubmit: formSchema },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: formSchema },
     onSubmit: async ({ value }) => {
-      const unavailable =
-        "Nie udało się zalogować. Spróbuj ponownie za chwilę.";
       try {
         const { error } = await authClient.signIn.email(value);
         if (error) {
@@ -51,6 +87,81 @@ export default function LoginForm() {
     },
   });
 
+  return (
+    <form
+      className="mt-[30px] mb-6 grid gap-5 text-left"
+      noValidate
+      onChange={() => setError("")}
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError("");
+        void form.handleSubmit();
+      }}
+    >
+      {loginFields.map(
+        ({ name, label, icon: Icon, autoComplete, placeholder }) => (
+          <form.Field key={name} name={name}>
+            {(field) => (
+              <PortalField
+                name={field.name}
+                label={label}
+                meta={field.state.meta}
+                className="[&_label]:mb-2 [&_label]:font-[650]"
+              >
+                {(props) => (
+                  <div className="relative flex items-center text-dim">
+                    <Icon
+                      className="pointer-events-none absolute left-[15px]"
+                      aria-hidden
+                    />
+                    <PortalInput
+                      {...props}
+                      className="border-edge px-[46px] py-[13px] text-[16px] text-ink placeholder:text-dim/80 focus-visible:border-edge md:text-[16px]"
+                      type={name === "password" && visible ? "text" : name}
+                      autoComplete={autoComplete}
+                      placeholder={placeholder}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) =>
+                        field.handleChange(event.target.value)
+                      }
+                      required
+                    />
+                    {name === "password" && (
+                      <PasswordToggle
+                        visible={visible}
+                        onClick={() => setVisible((current) => !current)}
+                      />
+                    )}
+                  </div>
+                )}
+              </PortalField>
+            )}
+          </form.Field>
+        ),
+      )}
+      {error && (
+        <FieldError className="text-[14px] leading-[1.45]">{error}</FieldError>
+      )}
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {(submitting) => {
+          const pending = submitting || redirecting;
+          return (
+            <SubmitButton
+              className="min-h-[50px] text-[16px] font-[750] disabled:cursor-wait disabled:opacity-80"
+              disabled={pending}
+            >
+              {pending ? "Logowanie…" : "Zaloguj się"}
+            </SubmitButton>
+          );
+        }}
+      </form.Subscribe>
+    </form>
+  );
+}
+
+export default function LoginForm() {
+  const { style, prefs } = usePreferences();
   return (
     <main
       id="studio"
@@ -79,105 +190,7 @@ export default function LoginForm() {
         <p className="text-[14px] text-dim">
           Zaloguj się do swojego konta studenckiego.
         </p>
-        <form
-          className="mt-[30px] mb-6 grid gap-5 text-left"
-          noValidate
-          onChange={() => setError("")}
-          onSubmit={(event) => {
-            event.preventDefault();
-            setError("");
-            void form.handleSubmit();
-          }}
-        >
-          {(["email", "password"] as const).map((name) => {
-            const password = name === "password";
-            const Icon = password ? LockKeyhole : Mail;
-            return (
-              <form.Field key={name} name={name}>
-                {(field) => {
-                  const message = field.state.meta.errors[0]?.message;
-                  return (
-                    <div>
-                      <label
-                        className="mb-2 block text-[14px] font-[650]"
-                        htmlFor={name}
-                      >
-                        {password ? "Hasło" : "Adres e-mail"}
-                      </label>
-                      <div className="relative flex items-center text-dim">
-                        <Icon
-                          className="pointer-events-none absolute left-[15px]"
-                          aria-hidden
-                        />
-                        <input
-                          className={cn(
-                            inputStyles,
-                            "border-edge px-[46px] py-[13px] text-[16px] text-ink placeholder:text-dim/80 aria-invalid:border-urgent",
-                          )}
-                          id={name}
-                          name={name}
-                          type={
-                            password ? (visible ? "text" : "password") : "email"
-                          }
-                          autoComplete={
-                            password ? "current-password" : "username"
-                          }
-                          placeholder={
-                            password ? "Wpisz hasło" : "email@student.pl"
-                          }
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(event) =>
-                            field.handleChange(event.target.value)
-                          }
-                          required
-                          aria-invalid={!!message}
-                          aria-describedby={
-                            message ? name + "-error" : undefined
-                          }
-                        />
-                        {password && (
-                          <button
-                            type="button"
-                            className="absolute right-1 rounded-full p-3"
-                            aria-label={visible ? "Ukryj hasło" : "Pokaż hasło"}
-                            onClick={() => setVisible(!visible)}
-                          >
-                            {visible ? <EyeOff /> : <Eye />}
-                          </button>
-                        )}
-                      </div>
-                      {message && (
-                        <small id={name + "-error"} role="alert">
-                          {message}
-                        </small>
-                      )}
-                    </div>
-                  );
-                }}
-              </form.Field>
-            );
-          })}
-          {error && (
-            <p className="text-[14px]" role="alert">
-              {error}
-            </p>
-          )}
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(submitting) => (
-              <button
-                className={cn(
-                  primaryButton,
-                  "mt-1.5 min-h-[50px] text-[16px] font-[750] disabled:cursor-wait disabled:opacity-80",
-                )}
-                type="submit"
-                disabled={submitting || redirecting}
-              >
-                {submitting || redirecting ? "Logowanie…" : "Zaloguj się"}
-              </button>
-            )}
-          </form.Subscribe>
-        </form>
+        <CredentialsForm />
       </section>
     </main>
   );

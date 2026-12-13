@@ -16,18 +16,25 @@ import { X } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { AppSidebar, MoreMenu } from "./app-sidebar";
 import { DashboardHeader } from "./dashboard-header";
-import { navigation, news, rooms, schedule, type Entry } from "./portal-data";
+import {
+  navigation,
+  news,
+  rooms,
+  schedule,
+  today,
+  unreadMessages,
+} from "./portal-data";
 import { PreferencesPanel, usePreferences } from "./portal-preferences";
 
 type Modal = { title: string; body?: ReactNode };
 function usePortalState() {
   const [events, setEvents] = useState(schedule);
   const [done, setDone] = useState<string[]>([]);
-  const [day, setDay] = useState(12);
+  const [day, setDay] = useState(today);
   const [modal, open] = useState<Modal | null>(null);
   const { data: session } = authClient.useSession();
   const customize = () => open({ title: "Wygląd i nawigacja" });
-  const notice = ([title, text, author]: string[]) =>
+  const notice = ({ title, text, author }: (typeof news)[number]) =>
     open({
       title,
       body: (
@@ -58,7 +65,8 @@ export function usePortal() {
   return state;
 }
 
-function SearchResults({ events }: { events: Entry[] }) {
+function SearchResults() {
+  const { events, setDay } = usePortal();
   const [query, setQuery] = useState("");
   const items: { label: string; href: string; day?: number }[] = [
     ...navigation,
@@ -68,7 +76,7 @@ function SearchResults({ events }: { events: Entry[] }) {
         href: `/courses#room-${index}`,
       })),
     ),
-    ...news.map(([label], index) => ({
+    ...news.map(({ title: label }, index) => ({
       label,
       href: `/announcements#news-${index}`,
     })),
@@ -78,9 +86,9 @@ function SearchResults({ events }: { events: Entry[] }) {
       day: entry.day,
     })),
   ];
-  const { setDay } = usePortal();
+  const term = query.trim().toLowerCase();
   const matches = items.filter((item) =>
-    item.label.toLowerCase().includes(query.trim().toLowerCase()),
+    item.label.toLowerCase().includes(term),
   );
   return (
     <>
@@ -166,7 +174,7 @@ function Dialog({
 export default function SidebarWrapper({ children }: { children: ReactNode }) {
   const path = usePathname();
   const state = usePortalState();
-  const { open, modal, customize, notice, user, events } = state;
+  const { open, modal, customize, notice, user } = state;
   const preferences = usePreferences();
   const { prefs, style, change } = preferences;
   const toggle = () => change({ wide: !prefs.wide });
@@ -174,7 +182,7 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
   const search = () =>
     open({
       title: "Szukaj w portalu",
-      body: <SearchResults events={events} />,
+      body: <SearchResults />,
     });
   const alerts = () =>
     open({
@@ -182,13 +190,13 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
       body: (
         <>
           <Link className={row} href="/messages">
-            Nieprzeczytane wiadomości: 4
+            Nieprzeczytane wiadomości: {unreadMessages}
           </Link>
           <Link href="/courses#room-0" className={row}>
             Algorytmy · 2 nowe pliki
           </Link>
           <button className={row} onClick={() => notice(news[0])}>
-            {news[0][0]}
+            {news[0].title}
           </button>
         </>
       ),

@@ -13,12 +13,35 @@ const settingsButton = cn(
   chip,
   "px-3 py-[9px] text-[13px] mobile:px-[7px] mobile:text-[12px]",
 );
+// Indeksy tapet są zapisywane w localStorage.
 const wallpapers = [
-  "bg-[image:var(--night)] filter-(--filter)",
-  "bg-[image:var(--silk)]",
-  "bg-[radial-gradient(ellipse_at_0%_0%,var(--accent),transparent_75%),linear-gradient(var(--base),var(--base))]",
-  "bg-[image:var(--custom)]",
+  {
+    name: "Góry",
+    image: "var(--night)",
+    preview: "bg-[image:var(--night)] filter-(--filter)",
+  },
+  {
+    name: "Jedwab",
+    image: "var(--silk)",
+    preview: "bg-[image:var(--silk)]",
+    filter: "brightness(.67)",
+  },
+  {
+    name: "Blask",
+    image:
+      "radial-gradient(ellipse at 2% 5%,var(--accent),transparent 48%),linear-gradient(var(--base),var(--base))",
+    preview:
+      "bg-[radial-gradient(ellipse_at_0%_0%,var(--accent),transparent_75%),linear-gradient(var(--base),var(--base))]",
+    filter: "none",
+  },
+  {
+    name: "Własna",
+    image: "var(--custom)",
+    preview: "bg-[image:var(--custom)]",
+    filter: "none",
+  },
 ];
+const customWall = 3;
 
 const palettes = [
   ["Granat", "#afceff", "#0c1937", "none"],
@@ -38,12 +61,13 @@ function readPreferences(): Preferences {
     typeof saved.wide !== "boolean" ||
     !Number.isInteger(saved.color) ||
     !palettes[saved.color] ||
-    ![0, 1, 2, 3].includes(saved.wall) ||
+    !Number.isInteger(saved.wall) ||
+    !wallpapers[saved.wall] ||
     !Number.isInteger(saved.opacity) ||
     saved.opacity < 45 ||
     saved.opacity > 95 ||
     typeof saved.photo !== "string" ||
-    ((saved.photo || saved.wall === 3) &&
+    ((saved.photo || saved.wall === customWall) &&
       !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(saved.photo))
   )
     return defaults;
@@ -57,13 +81,14 @@ export function usePreferences() {
     const sync = () => {
       try {
         setPrefs(readPreferences());
+        setTemporary(false);
       } catch {
         setTemporary(true);
       }
     };
     sync();
     const onStorage = (event: StorageEvent) => {
-      if (event.key === storageKey) sync();
+      if (event.key === storageKey || event.key === null) sync();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -79,23 +104,32 @@ export function usePreferences() {
     }
   }
   const [, accent, base, filter] = palettes[prefs.color];
-  const custom = `url("${prefs.photo}")`;
-  const walls = [
-    "var(--night)",
-    "var(--silk)",
-    "radial-gradient(ellipse at 2% 5%,var(--accent),transparent 48%),linear-gradient(var(--base),var(--base))",
-    custom,
-  ];
+  const wallpaper = wallpapers[prefs.wall];
   const style = {
     "--accent": accent,
     "--base": base,
-    "--custom": custom,
-    "--filter":
-      prefs.wall === 0 ? filter : prefs.wall === 1 ? "brightness(.67)" : "none",
-    "--picture": walls[prefs.wall],
+    "--custom": `url("${prefs.photo}")`,
+    "--filter": wallpaper.filter ?? filter,
+    "--picture": wallpaper.image,
     "--density": `${prefs.opacity}%`,
   } as CSSProperties;
   return { prefs, style, temporary, change };
+}
+
+async function resizeWallpaper(file: File) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error();
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.84);
+  } finally {
+    bitmap.close();
+  }
 }
 
 export function PreferencesPanel({
@@ -108,17 +142,9 @@ export function PreferencesPanel({
   const [error, setError] = useState(false);
   async function upload(file: File) {
     try {
-      const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error();
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close();
-      if (input.current)
-        change({ photo: canvas.toDataURL("image/jpeg", 0.84), wall: 3 });
+      const photo = await resizeWallpaper(file);
+      if (!input.current) return;
+      change({ photo, wall: customWall });
       setError(false);
     } catch {
       setError(true);
@@ -149,9 +175,9 @@ export function PreferencesPanel({
       </div>
       <h3 className={title}>Tapeta</h3>
       <div className="mb-2.5 flex items-center gap-3">
-        {["Góry", "Jedwab", "Blask", "Własna"]
-          .slice(0, prefs.photo ? 4 : 3)
-          .map((name, wall) => (
+        {wallpapers.map(({ name, preview }, wall) => {
+          if (wall === customWall && !prefs.photo) return null;
+          return (
             <button
               key={name}
               className={choice}
@@ -162,12 +188,13 @@ export function PreferencesPanel({
                 className={cn(
                   sample,
                   "h-[50px] w-full rounded-[10px] bg-cover bg-center",
-                  wallpapers[wall],
+                  preview,
                 )}
               />
               {name}
             </button>
-          ))}
+          );
+        })}
       </div>
       <div className="flex items-center gap-2.5">
         <button
@@ -181,7 +208,10 @@ export function PreferencesPanel({
           <button
             className={settingsButton}
             onClick={() =>
-              change({ photo: "", wall: prefs.wall === 3 ? 0 : prefs.wall })
+              change({
+                photo: "",
+                wall: prefs.wall === customWall ? defaults.wall : prefs.wall,
+              })
             }
           >
             Usuń zdjęcie

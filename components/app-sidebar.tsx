@@ -13,7 +13,7 @@ import { navigation, rooms } from "./portal-data";
 const tooltip =
   "after:pointer-events-none after:absolute after:top-1/2 after:left-[calc(100%+17px)] after:z-6 after:hidden after:-translate-y-1/2 after:rounded-xl after:border after:border-edge after:bg-solid after:px-3 after:py-[7px] after:text-[13px] after:font-medium after:whitespace-nowrap after:text-white after:shadow-[0_6px_25px_#0004] after:content-[attr(data-tip)] hover:after:block focus-visible:after:block";
 const railItem =
-  "relative flex h-[50px] min-h-[50px] shrink-0 items-center gap-0 rounded-full text-[14px] font-[520] whitespace-nowrap";
+  "relative flex h-[50px] shrink-0 items-center gap-0 rounded-full text-[14px] font-[520] whitespace-nowrap";
 const navItem =
   "aria-[current=page]:bg-active aria-[current=page]:text-accent aria-[current=page]:shadow-[inset_0_1px_2px_#ffffff55,0_3px_10px_#02161c19]";
 const dockItem = cn(
@@ -23,13 +23,59 @@ const dockItem = cn(
 const railLabel =
   "max-w-0 overflow-hidden opacity-0 [transition:opacity_.15s,max-width_.26s] expanded:max-w-[173px] expanded:opacity-100 expanded:[transition:opacity_.22s_.08s,max-width_.28s]";
 
+const railLinks = navigation.filter((item) => !item.secondary);
+const dockLinks = navigation.filter((item) => item.dock);
+const moreLinks = navigation.filter((item) => !item.dock);
+
+function NavigationLinks({ mode }: { mode: "dock" | "compact" | "expanded" }) {
+  const path = usePathname();
+  const mobile = mode === "dock";
+  const links = mobile ? dockLinks : railLinks;
+  const linkStyle = mobile
+    ? dockItem
+    : cn(
+        railItem,
+        navItem,
+        mode === "compact" && tooltip,
+        "h-[clamp(40px,10dvh-20px,50px)] aria-[current=page]:font-[650] [&_svg]:mx-[15px] [&_svg]:size-[22px]",
+      );
+  const badgePosition = {
+    dock: "top-px right-[10%]",
+    compact: "top-[3px] right-px",
+    expanded: "top-[calc(50%-9px)] right-[15px]",
+  }[mode];
+  return links.map(({ label, href, icon: Icon, count }) => (
+    <Link
+      key={href}
+      href={href}
+      aria-label={count ? `${label}, nieprzeczytane: ${count}` : label}
+      className={linkStyle}
+      data-tip={label}
+      aria-current={path === href ? "page" : undefined}
+    >
+      <Icon />
+      <span className={mobile ? undefined : railLabel}>{label}</span>
+      {count && (
+        <span
+          className={cn(
+            "absolute min-w-[18px] rounded-full bg-accent text-center text-[11px] leading-[18px] font-[650] text-on-accent transition-[top,right] duration-250",
+            badgePosition,
+          )}
+        >
+          {count}
+        </span>
+      )}
+    </Link>
+  ));
+}
+
 export function Shortcuts({ sidebar = false }: { sidebar?: boolean }) {
   return rooms.map(({ short, icon: Icon }, index) => (
     <Link
       className={cn(
         "px-3 py-2 text-[14px] [&_svg]:w-[17px] [&_svg]:text-accent",
         sidebar
-          ? "w-full rounded-xl font-[520] whitespace-nowrap"
+          ? "w-full rounded-xl font-[520] whitespace-nowrap py-[clamp(4px,4dvh-24px,8px)]"
           : "rounded-[18px] bg-hover hover:bg-active",
       )}
       key={short}
@@ -44,14 +90,12 @@ export function Shortcuts({ sidebar = false }: { sidebar?: boolean }) {
 export function MoreMenu({ customize }: { customize: () => void }) {
   return (
     <>
-      {navigation
-        .filter((item) => !item.dock)
-        .map(({ label, href, icon: Icon }) => (
-          <Link className={row} key={href} href={href}>
-            <Icon />
-            {label}
-          </Link>
-        ))}
+      {moreLinks.map(({ label, href, icon: Icon }) => (
+        <Link className={row} key={href} href={href}>
+          <Icon />
+          {label}
+        </Link>
+      ))}
       <button className={row} onClick={customize}>
         <SlidersHorizontal />
         Wygląd i nawigacja
@@ -79,55 +123,15 @@ export function AppSidebar({
     .map((part) => part[0])
     .join("")
     .toUpperCase();
-  function links(mobile: boolean) {
-    return navigation
-      .filter((item) => (mobile ? item.dock : !item.secondary))
-      .map(({ label, href, icon: Icon, count }) => (
-        <Link
-          key={href}
-          href={href}
-          aria-label={count ? `${label}, nieprzeczytane: ${count}` : label}
-          className={
-            mobile
-              ? dockItem
-              : cn(
-                  railItem,
-                  navItem,
-                  !wide && tooltip,
-                  "aria-[current=page]:font-[650] [&_svg]:mx-[15px] [&_svg]:size-[22px]",
-                )
-          }
-          data-tip={label}
-          aria-current={path === href ? "page" : undefined}
-        >
-          <Icon />
-          <span className={mobile ? undefined : railLabel}>{label}</span>
-          {count && (
-            <span
-              className={cn(
-                "absolute min-w-[18px] rounded-full bg-accent text-center text-[11px] leading-[18px] font-[650] text-on-accent transition-[top,right] duration-250",
-                mobile
-                  ? "top-px right-[10%]"
-                  : wide
-                    ? "top-4 right-[15px]"
-                    : "top-[3px] right-px",
-              )}
-            >
-              {count}
-            </span>
-          )}
-        </Link>
-      ));
-  }
   return (
     <>
       <aside
         className={cn(
           glass,
-          "z-2 flex max-h-full flex-none flex-col gap-3 self-center [background:var(--rail)] p-[11px] duration-320 ease-[cubic-bezier(0.2,0.8,0.2,1)] mobile:hidden [@media(max-height:590px)]:overflow-auto [@media(max-height:590px)]:[scrollbar-width:none]",
+          "z-2 flex max-h-[calc(100dvh-28px)] flex-none flex-col gap-3 self-center [background:var(--rail)] p-[11px] duration-320 ease-[cubic-bezier(0.2,0.8,0.2,1)] mobile:hidden [scrollbar-width:none]",
           wide
-            ? "w-[244px] rounded-[26px] compact:w-[210px]"
-            : "w-[76px] rounded-[38px]",
+            ? "w-[244px] overflow-auto rounded-[26px] compact:w-[210px]"
+            : "w-[76px] rounded-[38px] [@media(max-height:480px)]:overflow-auto",
         )}
       >
         <div
@@ -155,23 +159,27 @@ export function AppSidebar({
           </strong>
         </div>
         <nav
-          className="flex flex-col gap-[5px] short:gap-px [@media(max-height:590px)]:shrink-0"
+          className="flex shrink-0 flex-col gap-[clamp(1px,4dvh-27px,5px)]"
           id="rail"
           aria-label="Menu"
         >
-          {links(false)}
+          <NavigationLinks mode={wide ? "expanded" : "compact"} />
         </nav>
         <div
           className={cn(
-            "flex-none overflow-hidden [transition:max-height_.33s,opacity_.18s,margin_.28s] short:invisible",
+            "grid flex-none [transition:grid-template-rows_.33s,opacity_.18s,margin_.28s]",
             wide
-              ? "mt-1 max-h-[174px] short:mt-0 short:max-h-0 short:opacity-0"
-              : "-mt-3 max-h-0 opacity-0",
+              ? "mt-1 grid-rows-[1fr]"
+              : "-mt-3 grid-rows-[0fr] opacity-0",
           )}
           inert={!wide}
         >
-          <small className="mx-3 mt-0 mb-[7px]">Ostatnie pokoje</small>
-          <Shortcuts sidebar />
+          <div className="min-h-0 min-w-0 overflow-hidden">
+            <small className="mx-3 mt-0 mb-[7px] whitespace-nowrap">
+              Ostatnie pokoje
+            </small>
+            <Shortcuts sidebar />
+          </div>
         </div>
         <Link
           href="/profile"
@@ -199,14 +207,12 @@ export function AppSidebar({
         )}
       >
         <nav className="flex w-full gap-px" aria-label="Menu">
-          {links(true)}
+          <NavigationLinks mode="dock" />
           <button
             className={dockItem}
             onClick={more}
             aria-current={
-              navigation.some((item) => !item.dock && item.href === path)
-                ? "page"
-                : undefined
+              moreLinks.some((item) => item.href === path) ? "page" : undefined
             }
           >
             <Ellipsis />

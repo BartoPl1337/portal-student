@@ -13,6 +13,8 @@ import {
   Workflow,
 } from "lucide-react";
 
+export const unreadMessages = 4;
+
 export const navigation = [
   { label: "Dzisiaj", href: "/", icon: House, dock: true },
   { label: "Kalendarz", href: "/calendar", icon: CalendarDays, dock: true },
@@ -25,7 +27,7 @@ export const navigation = [
     href: "/messages",
     icon: MessageCircle,
     dock: true,
-    count: 4,
+    count: unreadMessages,
   },
   { label: "Mój profil", href: "/profile", icon: User, secondary: true },
   { label: "Ustawienia", href: "/settings", icon: Settings, secondary: true },
@@ -56,27 +58,36 @@ export const rooms = [
 ];
 
 export const tasks = [
-  ["Kolokwium", "Algorytmy", "Jutro"],
-  ["Projekt nr 2", "Bazy danych", "15 maja"],
-  ["Esej", "Etyka w IT", "20 maja"],
+  { name: "Kolokwium", course: "Algorytmy", date: "Jutro", urgent: true },
+  {
+    name: "Projekt nr 2",
+    course: "Bazy danych",
+    date: "15 maja",
+    urgent: false,
+  },
+  { name: "Esej", course: "Etyka w IT", date: "20 maja", urgent: false },
 ];
+
 export const news = [
-  [
-    "Godziny pracy dziekanatu",
-    "We wtorek, 12 maja, dziekanat będzie czynny od 10:00 do 14:00.",
-    "Dziekanat",
-  ],
-  [
-    "Zapisy na warsztaty z Git",
-    "Spotykamy się w czwartek o 16:00 w sali 2.12. Zabierz własny laptop.",
-    "Koło programistów",
-  ],
-  [
-    "Game Jam w auli A",
-    "Start dzisiaj o 17:00. Zespoły można skompletować na miejscu.",
-    "Samorząd",
-  ],
+  {
+    title: "Godziny pracy dziekanatu",
+    text: "We wtorek, 12 maja, dziekanat będzie czynny od 10:00 do 14:00.",
+    author: "Dziekanat",
+  },
+  {
+    title: "Zapisy na warsztaty z Git",
+    text: "Spotykamy się w czwartek o 16:00 w sali 2.12. Zabierz własny laptop.",
+    author: "Koło programistów",
+  },
+  {
+    title: "Game Jam w auli A",
+    text: "Start dzisiaj o 17:00. Zespoły można skompletować na miejscu.",
+    author: "Samorząd",
+  },
 ];
+
+export const today = 12;
+export const clock = "09:55";
 
 export type Entry = {
   day: number;
@@ -158,7 +169,8 @@ export const schedule: Entry[] = [
     room: 2,
   },
 ];
-export const weekdays = [
+const firstDay = 11;
+const weekdayNames = [
   "Poniedziałek",
   "Wtorek",
   "Środa",
@@ -167,4 +179,6 @@ export const weekdays = [
   "Sobota",
   "Niedziela",
 ];
-export const dateLabel = (day: number) => `${weekdays[day - 11]}, ${day} maja`;
+export const days = weekdayNames.map((_, index) => firstDay + index);
+export const dateLabel = (day: number) =>
+  `${weekdayNames[day - firstDay]}, ${day} maja`;

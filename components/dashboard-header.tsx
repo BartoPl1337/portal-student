@@ -4,6 +4,7 @@ import {
   Bell,
   ChevronRight,
   Layers,
+  type LucideIcon,
   Maximize,
   Minimize,
   Search,
@@ -11,6 +12,29 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+
+function HeaderAction({
+  label,
+  icon: Icon,
+  onClick,
+  desktopOnly,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+  desktopOnly?: boolean;
+}) {
+  return (
+    <button
+      className={cn(iconButton, desktopOnly && "mobile:hidden")}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <Icon />
+    </button>
+  );
+}
 
 export function DashboardHeader({
   label,
@@ -59,29 +83,18 @@ export function DashboardHeader({
           ⌘ K
         </kbd>
       </button>
-      <button
-        className={iconButton}
-        aria-label="Powiadomienia"
-        title="Powiadomienia"
-        onClick={alerts}
-      >
-        <Bell />
-      </button>
-      <button
-        className={iconButton}
-        aria-label="Wygląd i nawigacja"
-        title="Wygląd i nawigacja"
+      <HeaderAction label="Powiadomienia" icon={Bell} onClick={alerts} />
+      <HeaderAction
+        label="Wygląd i nawigacja"
+        icon={SlidersHorizontal}
         onClick={customize}
-      >
-        <SlidersHorizontal />
-      </button>
-      <button
-        className={cn(iconButton, "mobile:hidden")}
-        aria-label={full ? "Zamknij pełny ekran" : "Pełny ekran"}
+      />
+      <HeaderAction
+        label={full ? "Zamknij pełny ekran" : "Pełny ekran"}
+        icon={full ? Minimize : Maximize}
         onClick={fullscreen}
-      >
-        {full ? <Minimize /> : <Maximize />}
-      </button>
+        desktopOnly
+      />
     </header>
   );
 }
