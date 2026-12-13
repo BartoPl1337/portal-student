@@ -16,7 +16,7 @@ bun install --frozen-lockfile
 bun run dev:frontend
 ```
 
-Run `bun run dev` to start both the frontend and Convex. Use `bun run lint`, `bun run tsc --noEmit` and `bun run build` to check the project.
+Run `bun run dev` to start both the frontend and Convex. Use `bun run lint`, `bun run typecheck` and `bun run build` to check the project.
 
 ## 📌 Project Overview
 
