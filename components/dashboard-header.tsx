@@ -1,3 +1,5 @@
+import { brand, iconButton } from "./portal-styles";
+import { cn } from "@/lib/utils";
 import {
   Bell,
   ChevronRight,
@@ -36,27 +38,29 @@ export function DashboardHeader({
     }
   }
   return (
-    <header>
-      <div className="brand">
+    <header className="mb-7 flex h-[78px] items-center gap-[7px] border-b border-rule compact:mb-5 compact:h-[62px] short:mb-[19px] short:h-[54px] mobile:h-[57px] mobile:gap-0.5">
+      <div className={cn(brand, "expanded:hidden")}>
         <Layers />
         Student Portal
       </div>
-      <div className="crumb">
-        <ChevronRight />
+      <div className="ml-1 flex items-center gap-2 text-[14px] text-dim compact:hidden expanded:ml-0 expanded:flex expanded:text-[16px] expanded:font-semibold expanded:text-ink expanded:before:size-[7px] expanded:before:rounded-full expanded:before:bg-accent">
+        <ChevronRight className="w-[15px] expanded:hidden" />
         {label}
       </div>
-      <span className="end" />
+      <span className="ml-auto" />
       <button
-        className="searchbar"
+        className="gap-2 rounded-3xl bg-[#ffffff0b] py-[7px] pr-2.5 pl-[13px] text-[14px] text-dim inset-ring inset-ring-rule hover:bg-hover mobile:bg-transparent mobile:p-[7px] mobile:inset-ring-0"
         aria-label="Szukaj w portalu"
         onClick={search}
       >
-        <Search />
-        <span>Szukaj</span>
-        <kbd>⌘ K</kbd>
+        <Search className="w-4 mobile:w-[18px]" />
+        <span className="mobile:hidden">Szukaj</span>
+        <kbd className="ml-7 rounded-md bg-hover px-1.5 py-0.5 font-sans text-[12px] leading-[normal] compact:hidden">
+          ⌘ K
+        </kbd>
       </button>
       <button
-        className="icon"
+        className={iconButton}
         aria-label="Powiadomienia"
         title="Powiadomienia"
         onClick={alerts}
@@ -64,7 +68,7 @@ export function DashboardHeader({
         <Bell />
       </button>
       <button
-        className="icon"
+        className={iconButton}
         aria-label="Wygląd i nawigacja"
         title="Wygląd i nawigacja"
         onClick={customize}
@@ -72,7 +76,7 @@ export function DashboardHeader({
         <SlidersHorizontal />
       </button>
       <button
-        className="icon desktop"
+        className={cn(iconButton, "mobile:hidden")}
         aria-label={full ? "Zamknij pełny ekran" : "Pełny ekran"}
         onClick={fullscreen}
       >

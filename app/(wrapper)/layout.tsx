@@ -1,5 +1,4 @@
 import SidebarWrapper from "@/components/sidebar-wrapper";
-import "@/components/dashboard.css";
 
 export default async function RootLayout({
   children,
