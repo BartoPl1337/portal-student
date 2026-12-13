@@ -1,5 +1,24 @@
+import { chip, primaryButton } from "./portal-styles";
+import { cn } from "@/lib/utils";
 import { Check, ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+
+const title =
+  "mt-[19px] mb-[9px] flex justify-between text-[14px] font-semibold";
+const choice =
+  "group min-w-0 flex-1 flex-col justify-center gap-[7px] rounded-xl py-1 text-[12px] text-dim aria-pressed:font-[620] aria-pressed:text-white mobile:text-[11px]";
+const sample =
+  "grid place-items-center group-aria-pressed:outline-2 group-aria-pressed:outline-offset-2 group-aria-pressed:outline-accent";
+const settingsButton = cn(
+  chip,
+  "px-3 py-[9px] text-[13px] mobile:px-[7px] mobile:text-[12px]",
+);
+const wallpapers = [
+  "bg-[image:var(--night)] filter-(--filter)",
+  "bg-[image:var(--silk)]",
+  "bg-[radial-gradient(ellipse_at_0%_0%,var(--accent),transparent_75%),linear-gradient(var(--base),var(--base))]",
+  "bg-[image:var(--custom)]",
+];
 
 const palettes = [
   ["Granat", "#afceff", "#0c1937", "none"],
@@ -107,15 +126,17 @@ export function PreferencesPanel({
   }
   return (
     <>
-      <h3>Kolor akcentu</h3>
-      <div className="choices">
+      <h3 className={title}>Kolor akcentu</h3>
+      <div className="flex items-center gap-2">
         {palettes.map(([name, accent, base], color) => (
           <button
             key={name}
+            className={choice}
             aria-pressed={prefs.color === color}
             onClick={() => change({ color })}
           >
             <span
+              className={cn(sample, "size-[35px] rounded-full")}
               style={{
                 background: `linear-gradient(145deg,${accent},${base})`,
               }}
@@ -126,29 +147,39 @@ export function PreferencesPanel({
           </button>
         ))}
       </div>
-      <h3>Tapeta</h3>
-      <div className="choices walls">
+      <h3 className={title}>Tapeta</h3>
+      <div className="mb-2.5 flex items-center gap-3">
         {["Góry", "Jedwab", "Blask", "Własna"]
           .slice(0, prefs.photo ? 4 : 3)
           .map((name, wall) => (
             <button
               key={name}
+              className={choice}
               aria-pressed={prefs.wall === wall}
               onClick={() => change({ wall })}
             >
-              <span />
+              <span
+                className={cn(
+                  sample,
+                  "h-[50px] w-full rounded-[10px] bg-cover bg-center",
+                  wallpapers[wall],
+                )}
+              />
               {name}
             </button>
           ))}
       </div>
-      <div className="line">
-        <button className="chip" onClick={() => input.current?.click()}>
+      <div className="flex items-center gap-2.5">
+        <button
+          className={settingsButton}
+          onClick={() => input.current?.click()}
+        >
           <ImagePlus />
           Wybierz zdjęcie
         </button>
         {prefs.photo && (
           <button
-            className="chip"
+            className={settingsButton}
             onClick={() =>
               change({ photo: "", wall: prefs.wall === 3 ? 0 : prefs.wall })
             }
@@ -168,17 +199,20 @@ export function PreferencesPanel({
           event.target.value = "";
         }}
       />
-      <small role="status">
+      <small className="mt-2 text-[12px]" role="status">
         {error
           ? "Nie udało się odczytać obrazu."
           : "Zdjęcie pozostaje na tym urządzeniu."}
       </small>
-      <h3>
-        <label htmlFor="opacity">Przezroczystość szkła</label>
-        <output>{100 - prefs.opacity}%</output>
+      <h3 className={title}>
+        <label className="min-w-0 flex-1" htmlFor="opacity">
+          Przezroczystość szkła
+        </label>
+        <output className="text-accent">{100 - prefs.opacity}%</output>
       </h3>
       <input
         id="opacity"
+        className="w-full cursor-pointer rounded-xl border border-rule bg-hover accent-accent"
         type="range"
         min={5}
         max={55}
@@ -187,12 +221,13 @@ export function PreferencesPanel({
           change({ opacity: 100 - event.target.valueAsNumber })
         }
       />
-      <div className="desktop">
-        <h3>Menu boczne</h3>
-        <div className="modes">
+      <div className="mobile:hidden">
+        <h3 className={title}>Menu boczne</h3>
+        <div className="flex items-center gap-2 rounded-[22px] bg-[#0002] p-1">
           {["Same ikony", "Ikony i nazwy"].map((name, index) => (
             <button
               key={name}
+              className="flex-1 justify-center rounded-full py-2 text-[13px] aria-pressed:bg-active aria-pressed:text-accent"
               aria-pressed={prefs.wide === Boolean(index)}
               onClick={() => change({ wide: Boolean(index) })}
             >
@@ -201,15 +236,15 @@ export function PreferencesPanel({
           ))}
         </div>
       </div>
-      <div className="settingsFoot">
-        <button className="chip" onClick={() => change(defaults)}>
+      <div className="mt-[21px] flex items-center justify-between gap-2 border-t border-rule pt-4">
+        <button className={settingsButton} onClick={() => change(defaults)}>
           Przywróć domyślne
         </button>
-        <button className="pill" onClick={close}>
+        <button className={primaryButton} onClick={close}>
           Gotowe
         </button>
       </div>
-      <small role="status">
+      <small className="mt-2 text-[12px]" role="status">
         {temporary
           ? "Zmiany tylko na tę sesję."
           : "Ustawienia zapisują się automatycznie."}

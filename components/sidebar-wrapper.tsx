@@ -1,5 +1,7 @@
 "use client";
 
+import { portal, panel, field, row, sectionHeader } from "./portal-styles";
+import { cn } from "@/lib/utils";
 import {
   createContext,
   useContext,
@@ -83,6 +85,7 @@ function SearchResults({ events }: { events: Entry[] }) {
   return (
     <>
       <input
+        className={field}
         autoFocus
         aria-label="Szukaj"
         placeholder="Przedmiot, plik, wydarzenie…"
@@ -91,7 +94,7 @@ function SearchResults({ events }: { events: Entry[] }) {
       />
       {matches.map((item, index) => (
         <Link
-          className="row"
+          className={row}
           key={index}
           href={item.href}
           onClick={() => {
@@ -123,7 +126,12 @@ function Dialog({
     <dialog
       ref={ref}
       aria-labelledby="caption"
-      className={modal.body ? "" : "preferences"}
+      className={cn(
+        "fixed inset-0 z-5 m-auto overflow-auto rounded-[23px] border border-edge bg-solid/94 text-ink shadow-[0_28px_90px_#0005,inset_0_1px_2px_#ffffff42] backdrop-filter-(--glass) [scrollbar-width:thin] motion-safe:open:animate-portal motion-safe:open:[animation-duration:180ms] [&_p]:mt-3.5 [&_p]:mb-[18px] [&_p]:wrap-anywhere [&_p]:whitespace-pre-line",
+        modal.body
+          ? "max-h-[90%] w-[min(450px,94%)] p-6 backdrop:bg-[#01071942] backdrop:backdrop-blur-[4px]"
+          : "mr-[3%] max-h-[95%] w-[min(392px,94%)] p-[22px] backdrop:bg-[#0000000a] mobile:m-auto mobile:max-h-[94%] mobile:p-[17px]",
+      )}
       onCancel={close}
       onClick={(event) => {
         if ((event.target as Element).closest("a")) close();
@@ -138,9 +146,15 @@ function Dialog({
           close();
       }}
     >
-      <div className="section">
-        <h2 id="caption">{modal.title}</h2>
-        <button className="icon" aria-label="Zamknij" onClick={close}>
+      <div className={cn(sectionHeader, modal.body ? "mb-[18px]" : "mb-1.5")}>
+        <h2 className="min-w-0 wrap-anywhere" id="caption">
+          {modal.title}
+        </h2>
+        <button
+          className="rounded-full p-[7px] text-[13px] text-accent [&_svg]:size-4"
+          aria-label="Zamknij"
+          onClick={close}
+        >
           <X />
         </button>
       </div>
@@ -167,13 +181,13 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
       title: "Powiadomienia",
       body: (
         <>
-          <Link className="row" href="/messages">
+          <Link className={row} href="/messages">
             Nieprzeczytane wiadomości: 4
           </Link>
-          <Link href="/courses#room-0" className="row">
+          <Link href="/courses#room-0" className={row}>
             Algorytmy · 2 nowe pliki
           </Link>
-          <button className="row" onClick={() => notice(news[0])}>
+          <button className={row} onClick={() => notice(news[0])}>
             {news[0][0]}
           </button>
         </>
@@ -204,11 +218,12 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
       <div
         id="studio"
         lang="pl"
-        className={prefs.wide ? "wide" : ""}
+        className={cn(portal, "h-dvh")}
+        data-wide={prefs.wide}
         style={style}
         data-wall={prefs.wall}
       >
-        <div className="shell">
+        <div className="mx-auto flex size-full max-w-[1520px] items-center gap-6 p-[clamp(22px,3.8vw,66px)] compact:gap-4 compact:p-5 short:py-3.5 mobile:flex-col mobile:gap-2.5 mobile:p-2.5 mobile:pb-[max(10px,env(safe-area-inset-bottom))]">
           <AppSidebar
             wide={prefs.wide}
             toggle={toggle}
@@ -220,8 +235,14 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
               })
             }
           />
-          <main className="work" key={path}>
-            <div className="inner">
+          <main
+            className={cn(
+              panel,
+              "h-full flex-1 [scrollbar-color:#ffffff30_transparent] [scrollbar-gutter:stable] mobile:w-full",
+            )}
+            key={path}
+          >
+            <div className="mx-auto max-w-[1210px] px-[clamp(26px,3.4vw,60px)] pb-[26px] motion-safe:animate-portal compact:px-7 compact:pb-[15px] short:pb-[15px] mobile:px-[17px] mobile:pb-[18px]">
               <DashboardHeader
                 label={
                   navigation.find((item) => item.href === path)?.label ?? ""

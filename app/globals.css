@@ -55,10 +55,10 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #4F46E5;
+  --primary: #4f46e5;
   /* --primary: oklch(0.205 0 0); */
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: #64748B;
+  --secondary: #64748b;
   /* --secondary: oklch(0.97 0 0); */
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -128,5 +128,83 @@
   }
   html {
     @apply font-sans;
+  }
+}
+@custom-variant compact (@media (width < 1150px));
+@custom-variant short (@media (height <= 760px));
+@custom-variant mobile (@media (width < 850px));
+@custom-variant expanded {
+  @media (width >= 850px) {
+    &:where([data-wide="true"] *) {
+      @slot;
+    }
+  }
+}
+
+@theme inline {
+  --color-ink: #f7fbff;
+  --color-dim: #d3dfe5;
+  --color-edge: #ffffff47;
+  --color-rule: #e4ffff21;
+  --color-hover: #ffffff12;
+  --color-active: var(--active);
+  --color-on-accent: #102020;
+  --color-urgent: #ffb198;
+  --color-solid: color-mix(in srgb, var(--base) 92%, white);
+  --shadow-glass:
+    inset 0 1px 2px #ffffff42, inset 0 -1px 1px #ffffff12, 0 24px 68px #02091e35;
+  --animate-portal: portal-appear 0.24s ease-out;
+
+  @keyframes portal-appear {
+    from {
+      opacity: 0.4;
+      transform: translateY(4px);
+    }
+  }
+}
+
+@layer base {
+  #studio {
+    --active: color-mix(in srgb, var(--accent) 15%, transparent);
+    --night: url(/portal-mountains.jpg);
+    --silk: url(/portal-silk.jpg);
+    --glass: blur(24px) saturate(138%);
+    --panel:
+      linear-gradient(130deg, #ffffff0e, transparent 58%),
+      color-mix(in srgb, var(--base) var(--density), transparent);
+    --rail:
+      linear-gradient(140deg, #ffffff20, #ffffff06),
+      color-mix(in srgb, var(--base) 57%, transparent);
+  }
+
+  #studio :is(button, a) {
+    @apply flex cursor-pointer items-center gap-2.5 text-left transition-[background,transform] duration-160 ease-in-out hover:bg-hover active:scale-[0.98];
+  }
+
+  #studio :is(button, a, input, select):focus-visible {
+    @apply outline-3 outline-offset-2 outline-accent;
+  }
+
+  #studio svg {
+    @apply size-[19px] flex-none stroke-[1.75];
+  }
+
+  #studio h1 {
+    @apply text-[clamp(30px,3vw,42px)] leading-[1.15] font-bold tracking-[-0.05em] mobile:text-[26px];
+  }
+
+  #studio h2 {
+    @apply text-[19px] font-bold tracking-[-0.035em];
+  }
+
+  #studio small {
+    @apply mt-[3px] block text-[13px] font-[450] text-dim;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #studio * {
+      transition: none !important;
+      animation: none !important;
+    }
   }
 }

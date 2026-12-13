@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  portal,
+  panel,
+  brand,
+  primaryButton,
+  field as inputStyles,
+} from "./portal-styles";
+import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import { Eye, EyeOff, Layers, LockKeyhole, Mail } from "lucide-react";
@@ -46,19 +54,33 @@ export default function LoginForm() {
   return (
     <main
       id="studio"
-      className="login"
+      className={cn(portal, "grid min-h-dvh place-items-center px-4 py-6")}
       data-wall={prefs.wall}
       style={style}
       lang="pl"
     >
-      <section className="work login-panel" aria-labelledby="login-title">
-        <div className="brand">
+      <section
+        className={cn(
+          panel,
+          "w-full max-w-md px-[clamp(22px,5vw,40px)] py-[clamp(30px,5vw,42px)] text-center [&_[role=alert]]:font-semibold [&_[role=alert]]:text-[#ffcebf]",
+        )}
+        aria-labelledby="login-title"
+      >
+        <div className={cn(brand, "mb-8 justify-center")}>
           <Layers aria-hidden />
           Student Portal
         </div>
-        <h1 id="login-title">Witaj ponownie</h1>
-        <p>Zaloguj się do swojego konta studenckiego.</p>
+        <h1
+          className="mb-2 text-[clamp(30px,4vw,36px)] font-[750]"
+          id="login-title"
+        >
+          Witaj ponownie
+        </h1>
+        <p className="text-[14px] text-dim">
+          Zaloguj się do swojego konta studenckiego.
+        </p>
         <form
+          className="mt-[30px] mb-6 grid gap-5 text-left"
           noValidate
           onChange={() => setError("")}
           onSubmit={(event) => {
@@ -76,12 +98,22 @@ export default function LoginForm() {
                   const message = field.state.meta.errors[0]?.message;
                   return (
                     <div>
-                      <label htmlFor={name}>
+                      <label
+                        className="mb-2 block text-[14px] font-[650]"
+                        htmlFor={name}
+                      >
                         {password ? "Hasło" : "Adres e-mail"}
                       </label>
-                      <div className="login-input">
-                        <Icon aria-hidden />
+                      <div className="relative flex items-center text-dim">
+                        <Icon
+                          className="pointer-events-none absolute left-[15px]"
+                          aria-hidden
+                        />
                         <input
+                          className={cn(
+                            inputStyles,
+                            "border-edge px-[46px] py-[13px] text-[16px] text-ink placeholder:text-dim/80 aria-invalid:border-urgent",
+                          )}
                           id={name}
                           name={name}
                           type={
@@ -107,7 +139,7 @@ export default function LoginForm() {
                         {password && (
                           <button
                             type="button"
-                            className="icon"
+                            className="absolute right-1 rounded-full p-3"
                             aria-label={visible ? "Ukryj hasło" : "Pokaż hasło"}
                             onClick={() => setVisible(!visible)}
                           >
@@ -126,11 +158,18 @@ export default function LoginForm() {
               </form.Field>
             );
           })}
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="text-[14px]" role="alert">
+              {error}
+            </p>
+          )}
           <form.Subscribe selector={(state) => state.isSubmitting}>
             {(submitting) => (
               <button
-                className="pill"
+                className={cn(
+                  primaryButton,
+                  "mt-1.5 min-h-[50px] text-[16px] font-[750] disabled:cursor-wait disabled:opacity-80",
+                )}
                 type="submit"
                 disabled={submitting || redirecting}
               >

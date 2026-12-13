@@ -1,5 +1,13 @@
 "use client";
 
+import {
+  row,
+  field,
+  chip,
+  primaryButton,
+  sectionHeader,
+} from "./portal-styles";
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -27,6 +35,12 @@ import {
 } from "./portal-data";
 import { usePortal } from "./sidebar-wrapper";
 
+const heading = "mb-[25px] compact:mb-[18px] short:mb-[18px]";
+const sectionLink =
+  "rounded-[9px] p-[7px] text-[13px] text-accent mobile:text-[12px] [&_svg]:size-4";
+const newsSpacing = "mt-[27px] compact:mt-[18px] short:mt-3.5";
+const eventField = cn(field, "mt-[5px]");
+
 const today = 12;
 const clock = "09:55";
 function minutes(time: string) {
@@ -48,7 +62,7 @@ function CreateEvent({ day }: { day: number }) {
   const [error, setError] = useState("");
   return (
     <form
-      className="form"
+      className="flex flex-col gap-3.5 [&_label]:min-w-0 [&_label]:flex-1 [&_label]:text-[14px]"
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -76,6 +90,7 @@ function CreateEvent({ day }: { day: number }) {
       <label>
         Nazwa
         <input
+          className={eventField}
           autoFocus
           name="name"
           required
@@ -85,24 +100,38 @@ function CreateEvent({ day }: { day: number }) {
       </label>
       <label>
         Dzień
-        <select name="day" defaultValue={day}>
+        <select className={eventField} name="day" defaultValue={day}>
           <DayOptions />
         </select>
       </label>
-      <div className="line">
+      <div className="flex items-center gap-2.5">
         <label>
           Od
-          <input type="time" required name="start" defaultValue="16:00" />
+          <input
+            className={eventField}
+            type="time"
+            required
+            name="start"
+            defaultValue="16:00"
+          />
         </label>
         <label>
           Do
-          <input type="time" required name="end" defaultValue="16:45" />
+          <input
+            className={eventField}
+            type="time"
+            required
+            name="end"
+            defaultValue="16:45"
+          />
         </label>
       </div>
       <small role="alert">
         {error || "Wydarzenie będzie widoczne do odświeżenia strony."}
       </small>
-      <button className="pill">Dodaj do kalendarza</button>
+      <button className={cn(primaryButton, "mt-1.5")}>
+        Dodaj do kalendarza
+      </button>
     </form>
   );
 }
@@ -113,7 +142,7 @@ function Agenda({ entries }: { entries: Entry[] }) {
     (entry) => entry.day === today && entry.start >= clock,
   );
   if (!entries.length)
-    return <p className="empty">Brak wydarzeń na ten dzień.</p>;
+    return <p className="py-6 text-dim">Brak wydarzeń na ten dzień.</p>;
   return entries.map((entry) => {
     const { day, start, end, name, detail, room, id } = entry;
     const past = day < today || (day === today && end <= clock);
@@ -130,7 +159,7 @@ function Agenda({ entries }: { entries: Entry[] }) {
             </p>
             {id ? (
               <button
-                className="chip"
+                className={chip}
                 onClick={() => {
                   setEvents((previous) =>
                     previous.filter((item) => item.id !== id),
@@ -141,12 +170,12 @@ function Agenda({ entries }: { entries: Entry[] }) {
                 Usuń własne wydarzenie
               </button>
             ) : room !== undefined ? (
-              <Link className="pill" href={`/courses#room-${room}`}>
+              <Link className={primaryButton} href={`/courses#room-${room}`}>
                 Otwórz pokój
               </Link>
             ) : (
               <Link
-                className="pill"
+                className={primaryButton}
                 href="/calendar"
                 onClick={() => setDay(day)}
               >
@@ -161,14 +190,23 @@ function Agenda({ entries }: { entries: Entry[] }) {
       <button
         key={id ?? `${day}-${start}`}
         onClick={show}
-        className={`row event ${past ? "past" : upcoming ? "next" : ""}`}
+        className={cn(
+          row,
+          "min-h-[77px] gap-[15px] compact:min-h-[70px] compact:gap-[9px] short:min-h-[66px] mobile:text-[14px]",
+          past && "opacity-[0.68]",
+          upcoming &&
+            "-mx-[9px] my-1.5 w-[calc(100%+18px)] rounded-[17px] border border-accent/26 bg-[linear-gradient(95deg,var(--active),#ffffff0d)] py-3.5 pr-3 pl-[13px] shadow-[inset_0_1px_0_#ffffff47] last:border hover:rounded-[17px] hover:bg-transparent hover:shadow-[0_0_0_1px_var(--accent)]",
+        )}
       >
-        <time>
+        <time className="w-[49px] flex-none font-[570] tabular-nums mobile:w-[42px]">
           {start}
           <small>{end}</small>
         </time>
         <span
-          className="fill"
+          className={cn(
+            "min-w-0 flex-1 border-l-[3px] pl-3.5 compact:pl-[9px] mobile:pl-[7px]",
+            upcoming ? "border-accent" : "border-(--tone)",
+          )}
           style={
             {
               "--tone": room === undefined ? "#e4a462" : rooms[room].tone,
@@ -179,7 +217,9 @@ function Agenda({ entries }: { entries: Entry[] }) {
           <small>{detail}</small>
         </span>
         {upcoming ? (
-          <strong>Za {minutes(start) - minutes(clock)} min</strong>
+          <strong className="rounded-2xl bg-active px-2.5 py-[5px] text-[13px] font-semibold whitespace-nowrap text-accent compact:px-1.5 compact:py-1 compact:text-[12px] mobile:w-10 mobile:bg-transparent mobile:p-0 mobile:text-[11px] mobile:whitespace-normal">
+            Za {minutes(start) - minutes(clock)} min
+          </strong>
         ) : past ? (
           <Check />
         ) : null}
@@ -194,7 +234,10 @@ function Notices() {
     <button
       id={`news-${index}`}
       key={item[0]}
-      className="row"
+      className={cn(
+        row,
+        "min-h-[47px] justify-between text-[14px] compact:min-h-[42px] short:min-h-10",
+      )}
       onClick={() => notice(item)}
     >
       {item[0]}
@@ -207,7 +250,7 @@ function Deadlines() {
   const { done, setDone } = usePortal();
   return (
     <div>
-      <div className="section">
+      <div className={sectionHeader}>
         <h2>Terminy</h2>
         <small aria-live="polite">
           {done.length} z {tasks.length} ukończone
@@ -219,7 +262,7 @@ function Deadlines() {
           <button
             key={name}
             aria-pressed={checked}
-            className={checked ? "row done" : "row"}
+            className={cn(row, checked && "opacity-82 [&_svg]:text-accent")}
             onClick={() =>
               setDone(
                 checked
@@ -229,18 +272,31 @@ function Deadlines() {
             }
           >
             {checked ? <CircleCheck /> : <Circle />}
-            <span className="fill">
+            <span
+              className={cn(
+                "min-w-0 flex-1",
+                checked && "line-through opacity-60",
+              )}
+            >
               <b>{name}</b>
               <small>{course}</small>
             </span>
-            <span className={index === 0 ? "urgent" : ""}>{date}</span>
+            <span
+              className={
+                index === 0
+                  ? "text-[13px] font-semibold whitespace-nowrap text-urgent"
+                  : ""
+              }
+            >
+              {date}
+            </span>
           </button>
         );
       })}
-      <div className="news">
-        <div className="section">
+      <div className={newsSpacing}>
+        <div className={sectionHeader}>
           <h2>Ogłoszenia</h2>
-          <Link href="/announcements">
+          <Link className={sectionLink} href="/announcements">
             Wszystkie
             <ArrowUpRight />
           </Link>
@@ -256,19 +312,23 @@ function Preview({ path }: { path: string }) {
   switch (path) {
     case "/announcements":
       return (
-        <div className="news">
+        <div className={newsSpacing}>
           <Notices />
         </div>
       );
     case "/courses":
     case "/materials":
       return rooms.map(({ name, icon: Icon, files }, index) => (
-        <section className="room-preview" id={`room-${index}`} key={name}>
-          <h2 className="line">
+        <section
+          className="rounded-[17px] p-[18px] target:bg-active"
+          id={`room-${index}`}
+          key={name}
+        >
+          <h2 className="flex items-center gap-2.5">
             <Icon />
             {name}
           </h2>
-          <p>{files.join(" · ")}</p>
+          <p className="mt-2 text-dim">{files.join(" · ")}</p>
         </section>
       ));
     case "/profile":
@@ -276,12 +336,12 @@ function Preview({ path }: { path: string }) {
         <>
           <h2>{user?.name || "Jan Kowalski"}</h2>
           <small>{user?.email || "Informatyka · Grupa 2"}</small>
-          <Link className="row" href="/settings">
+          <Link className={row} href="/settings">
             Ustawienia
           </Link>
           {user ? (
             <button
-              className="row"
+              className={row}
               onClick={() =>
                 authClient.signOut({
                   fetchOptions: {
@@ -294,7 +354,7 @@ function Preview({ path }: { path: string }) {
               Wyloguj się
             </button>
           ) : (
-            <Link className="row" href="/login">
+            <Link className={row} href="/login">
               Zaloguj się
             </Link>
           )}
@@ -302,7 +362,7 @@ function Preview({ path }: { path: string }) {
       );
     case "/settings":
       return (
-        <button className="row" onClick={customize}>
+        <button className={row} onClick={customize}>
           <SlidersHorizontal />
           Wygląd i nawigacja
         </button>
@@ -310,8 +370,8 @@ function Preview({ path }: { path: string }) {
     default:
       return (
         <>
-          <p className="empty">Ten moduł nie jest jeszcze dostępny.</p>
-          <Link className="chip" href="/">
+          <p className="py-6 text-dim">Ten moduł nie jest jeszcze dostępny.</p>
+          <Link className={chip} href="/">
             Wróć do planu dnia
           </Link>
         </>
@@ -330,7 +390,7 @@ export default function Dashboard() {
   if (!home && path !== "/calendar")
     return (
       <>
-        <h1 className="heading">
+        <h1 className={heading}>
           {navigation.find((item) => item.href === path)?.label}
         </h1>
         <Preview path={path} />
@@ -338,21 +398,21 @@ export default function Dashboard() {
     );
   return (
     <>
-      <div className="line heading">
-        <div className="fill">
+      <div className={cn(heading, "flex items-center gap-2.5")}>
+        <div className="min-w-0 flex-1">
           <h1>{dateLabel(selected)}</h1>
           {home && (
-            <div className="subtitle">
-              <Clock3 />
+            <div className="mt-2 flex items-center gap-2 text-[14px] text-dim compact:text-[13px] mobile:text-[12px]">
+              <Clock3 className="w-4 mobile:hidden" />
               {clock}
-              <span />
+              <span className="size-[3px] rounded-full bg-current" />
               Pozostałe wydarzenia:{" "}
               {entries.filter((entry) => entry.end > clock).length}
             </div>
           )}
         </div>
         <button
-          className="pill"
+          className={cn(primaryButton, "mobile:p-[9px]")}
           aria-label="Dodaj wydarzenie"
           onClick={() =>
             open({
@@ -362,16 +422,20 @@ export default function Dashboard() {
           }
         >
           <Plus />
-          <span className="addtext">Wydarzenie</span>
+          <span className="mobile:hidden">Wydarzenie</span>
         </button>
       </div>
       {home ? (
         <>
-          <div className="grid">
+          <div className="grid grid-cols-[1.35fr_1fr] gap-[clamp(30px,4.4vw,74px)] compact:gap-[25px] mobile:block [&>div]:min-w-0 mobile:[&>div+div]:mt-[22px]">
             <div>
-              <div className="section">
+              <div className={sectionHeader}>
                 <h2>Plan dnia</h2>
-                <Link href="/calendar" onClick={() => setDay(today)}>
+                <Link
+                  className={sectionLink}
+                  href="/calendar"
+                  onClick={() => setDay(today)}
+                >
                   Kalendarz
                   <ArrowUpRight />
                 </Link>
@@ -380,7 +444,7 @@ export default function Dashboard() {
             </div>
             <Deadlines />
           </div>
-          <div className="shelf">
+          <div className="mt-[21px] flex flex-wrap items-center gap-3.5 border-t border-rule pt-[15px] compact:mt-3 compact:gap-[9px] compact:pt-3 short:mt-2.5 short:pt-2.5 mobile:hidden expanded:[@media(height>760px)]:hidden">
             <b>Ostatnie pokoje</b>
             <Shortcuts />
           </div>
@@ -388,6 +452,7 @@ export default function Dashboard() {
       ) : (
         <>
           <select
+            className={field}
             aria-label="Dzień"
             value={day}
             onChange={(event) => setDay(Number(event.target.value))}
