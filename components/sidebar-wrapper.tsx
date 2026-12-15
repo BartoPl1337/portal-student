@@ -34,7 +34,7 @@ function usePortalState() {
   const [readNotices, setReadNotices] = useState<string[]>([]);
   const [day, setDay] = useState(today);
   const [modal, open] = useState<Modal | null>(null);
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const { events, setEvents } = useCalendarEvents(session?.user.id);
   const customize = () => open({ title: "Wygląd i nawigacja" });
   const notice = ({ title, text, author }: (typeof news)[number]) =>
@@ -60,6 +60,7 @@ function usePortalState() {
     open,
     customize,
     notice,
+    sessionPending,
     user: session?.user,
   };
 }

@@ -3,6 +3,8 @@
 import { FileText, Search, Star } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+import Link from "next/link";
+import { PersonalFiles } from "./personal-files";
 import { cn } from "@/lib/utils";
 import { formatDate, rooms } from "./portal-data";
 import {
@@ -81,13 +83,7 @@ function FavoriteButton({
   );
 }
 
-export function MaterialList({
-  room,
-  favoritesOnly = false,
-}: {
-  room?: Room;
-  favoritesOnly?: boolean;
-}) {
+export function MaterialList({ room }: { room?: Room }) {
   const { open } = usePortal();
   const { favorites } = useFavorites();
   const [query, setQuery] = useState("");
@@ -96,7 +92,7 @@ export function MaterialList({
   const items = materials.filter(
     ({ room: course, file }) =>
       (!room || room === course) &&
-      (!(favoritesOnly || starred) || favorites.has(file.id)) &&
+      ((room && !starred) || favorites.has(file.id)) &&
       (!term ||
         (file.name + " " + file.description)
           .toLocaleLowerCase("pl-PL")
@@ -137,7 +133,7 @@ export function MaterialList({
         <p role="status" className="py-3 text-dim">
           {term
             ? "Brak pasujących materiałów."
-            : "Zaznacz gwiazdkę obok pliku, aby dodać go do ulubionych."}
+            : "Zaznacz gwiazdką materiał w pokoju, a pojawi się tutaj."}
         </p>
       )}
       <ul>
@@ -181,7 +177,9 @@ export function MaterialList({
               <span>
                 <b className="font-[590]">{file.name}</b>
                 <small className="text-[14px] mobile:text-[13px]">
-                  {room ? file.description : course.short}
+                  {room
+                    ? file.description
+                    : course.short + " · " + course.instructor}
                 </small>
               </span>
             </button>
@@ -205,12 +203,24 @@ export function MaterialList({
 }
 
 export function Materials() {
+  const { user, sessionPending } = usePortal();
+  if (sessionPending) return <p role="status">Wczytywanie plików…</p>;
+  const owner = user?.id ?? "guest";
   return (
     <>
-      <h2 className={sectionHeader}>Ulubione</h2>
-      <MaterialList favoritesOnly />
-      <h2 className={cn(newsSpacing, sectionHeader)}>Materiały z pokoi</h2>
-      <MaterialList />
+      <PersonalFiles key={owner} owner={owner} />
+      <section className={newsSpacing}>
+        <div className={sectionHeader}>
+          <h2>Ulubione z pokoi</h2>
+          <Link
+            className="rounded-lg px-2 py-2 text-sm text-accent"
+            href="/courses"
+          >
+            Przejdź do pokoi
+          </Link>
+        </div>
+        <MaterialList />
+      </section>
     </>
   );
 }
