@@ -231,6 +231,7 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
         className={cn(portal, "h-dvh")}
         data-wide={prefs.wide}
         style={style}
+        data-light={prefs.light}
         data-wall={prefs.wall}
       >
         <div className="mx-auto flex size-full max-w-[1520px] items-center gap-6 p-[clamp(22px,3.8vw,66px)] compact:gap-4 compact:p-5 short:py-3.5 mobile:flex-col mobile:gap-2.5 mobile:p-2.5 mobile:pb-[max(10px,env(safe-area-inset-bottom))]">
@@ -248,7 +249,7 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
           <main
             className={cn(
               panel,
-              "h-full flex-1 [scrollbar-color:#ffffff30_transparent] [scrollbar-gutter:stable] mobile:w-full",
+              "h-full flex-1 [scrollbar-color:var(--rule)_transparent] [scrollbar-gutter:stable] mobile:w-full",
             )}
             key={path}
           >
@@ -265,6 +266,8 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
                 }
                 search={search}
                 alerts={alerts}
+                light={prefs.light}
+                toggleTheme={() => change({ light: !prefs.light })}
                 customize={customize}
               />
               {children}

@@ -1,38 +1,37 @@
-import { brand, iconButton } from "./portal-styles";
+import { brand } from "./portal-styles";
 import { cn } from "@/lib/utils";
 import {
   Bell,
   ChevronRight,
   Layers,
   type LucideIcon,
-  Maximize,
-  Minimize,
+  Moon,
   Search,
   SlidersHorizontal,
+  Sun,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { Button } from "./ui/button";
 
 function HeaderAction({
   label,
   icon: Icon,
   onClick,
-  desktopOnly,
 }: {
   label: string;
   icon: LucideIcon;
   onClick: () => void;
-  desktopOnly?: boolean;
 }) {
   return (
-    <button
-      className={cn(iconButton, desktopOnly && "mobile:hidden")}
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-[37px] rounded-full hover:bg-hover hover:text-ink mobile:size-[33px] [&_svg]:size-[19px]"
       aria-label={label}
       title={label}
       onClick={onClick}
     >
       <Icon />
-    </button>
+    </Button>
   );
 }
 
@@ -41,30 +40,20 @@ export function DashboardHeader({
   search,
   alerts,
   customize,
+  light,
+  toggleTheme,
 }: {
   label: string;
   search: () => void;
   alerts: () => void;
   customize: () => void;
+  light: boolean;
+  toggleTheme: () => void;
 }) {
-  const [full, setFull] = useState(false);
-  useEffect(() => {
-    const sync = () => setFull(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", sync);
-    return () => document.removeEventListener("fullscreenchange", sync);
-  }, []);
-  async function fullscreen() {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
-    } catch {
-      toast.error("Tryb pełnoekranowy jest niedostępny.");
-    }
-  }
   return (
     <header className="mb-7 flex h-[78px] items-center gap-[7px] border-b border-rule compact:mb-5 compact:h-[62px] short:mb-[19px] short:h-[54px] mobile:h-[57px] mobile:gap-0.5">
       <div className={cn(brand, "expanded:hidden")}>
-        <Layers />
+        <Layers className="max-[360px]:hidden" />
         Student Portal
       </div>
       <div className="ml-1 flex items-center gap-2 text-[14px] text-dim compact:hidden expanded:ml-0 expanded:flex expanded:text-[16px] expanded:font-semibold expanded:text-ink expanded:before:size-[7px] expanded:before:rounded-full expanded:before:bg-accent">
@@ -90,10 +79,9 @@ export function DashboardHeader({
         onClick={customize}
       />
       <HeaderAction
-        label={full ? "Zamknij pełny ekran" : "Pełny ekran"}
-        icon={full ? Minimize : Maximize}
-        onClick={fullscreen}
-        desktopOnly
+        label={light ? "Włącz tryb ciemny" : "Włącz tryb jasny"}
+        icon={light ? Moon : Sun}
+        onClick={toggleTheme}
       />
     </header>
   );

@@ -142,14 +142,14 @@
 }
 
 @theme inline {
-  --color-ink: #f7fbff;
-  --color-dim: #d3dfe5;
+  --color-ink: light-dark(#10242b, #f7fbff);
+  --color-dim: var(--dim);
   --color-edge: #ffffff47;
-  --color-rule: #e4ffff21;
-  --color-hover: #ffffff12;
+  --color-rule: var(--rule);
+  --color-hover: light-dark(#10242b10, #ffffff12);
   --color-active: var(--active);
-  --color-on-accent: #102020;
-  --color-urgent: #ffb198;
+  --color-on-accent: light-dark(white, #102020);
+  --color-urgent: light-dark(#922711, #ffb198);
   --color-solid: color-mix(in srgb, var(--base) 92%, white);
   --shadow-glass:
     inset 0 1px 2px #ffffff42, inset 0 -1px 1px #ffffff12, 0 24px 68px #02091e35;
@@ -165,6 +165,9 @@
 
 @layer base {
   #studio {
+    color-scheme: dark;
+    --dim: light-dark(#344951, #d3dfe5);
+    --rule: light-dark(#10242b26, #e4ffff21);
     --active: color-mix(in srgb, var(--accent) 15%, transparent);
     --night: url(/portal-mountains.jpg);
     --silk: url(/portal-silk.jpg);
@@ -175,6 +178,10 @@
     --rail:
       linear-gradient(140deg, #ffffff20, #ffffff06),
       color-mix(in srgb, var(--base) 57%, transparent);
+  }
+
+  #studio[data-light="true"] {
+    color-scheme: light;
   }
 
   #studio :is(button, a) {

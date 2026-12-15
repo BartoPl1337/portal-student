@@ -8,8 +8,8 @@ export function timeAt(minute: number) {
 
 export const categories = [
   { name: "Zajęcia", color: "var(--accent)" },
-  { name: "Własne wydarzenia", color: "#91c6ff" },
-  { name: "Wydarzenia uczelniane", color: "#d4a9ff" },
+  { name: "Własne wydarzenia", color: "light-dark(#194680, #91c6ff)" },
+  { name: "Wydarzenia uczelniane", color: "light-dark(#632889, #d4a9ff)" },
 ];
 
 export function category(entry: Entry) {
