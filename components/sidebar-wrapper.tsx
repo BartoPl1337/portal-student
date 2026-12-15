@@ -31,6 +31,7 @@ import { useCalendarEvents } from "./use-calendar-events";
 type Modal = { title: string; body?: ReactNode };
 function usePortalState() {
   const [done, setDone] = useState<string[]>([]);
+  const [readNotices, setReadNotices] = useState<string[]>([]);
   const [day, setDay] = useState(today);
   const [modal, open] = useState<Modal | null>(null);
   const { data: session } = authClient.useSession();
@@ -51,6 +52,8 @@ function usePortalState() {
     setEvents,
     done,
     setDone,
+    readNotices,
+    setReadNotices,
     day,
     setDay,
     modal,
@@ -73,9 +76,9 @@ function SearchResults() {
   const items: { label: string; href: string; day?: string }[] = [
     ...navigation,
     ...rooms.flatMap((room, index) =>
-      [room.name, ...room.files].map((label) => ({
+      [room.name, ...room.files.map((file) => file.name)].map((label) => ({
         label,
-        href: `/courses#room-${index}`,
+        href: `/courses?room=${index}`,
       })),
     ),
     ...news.map(({ title: label }, index) => ({
@@ -194,7 +197,7 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
           <Link className={row} href="/messages">
             Nieprzeczytane wiadomości: {unreadMessages}
           </Link>
-          <Link href="/courses#room-0" className={row}>
+          <Link href="/courses?room=0" className={row}>
             Algorytmy · 2 nowe pliki
           </Link>
           <button className={row} onClick={() => notice(news[0])}>

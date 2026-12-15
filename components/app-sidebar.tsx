@@ -70,7 +70,7 @@ function NavigationLinks({ mode }: { mode: "dock" | "compact" | "expanded" }) {
 }
 
 export function Shortcuts({ sidebar = false }: { sidebar?: boolean }) {
-  return rooms.map(({ short, icon: Icon }, index) => (
+  return rooms.slice(0, 3).map(({ short, icon: Icon }, index) => (
     <Link
       className={cn(
         "px-3 py-2 text-[14px] [&_svg]:w-[17px] [&_svg]:text-accent",
@@ -79,7 +79,7 @@ export function Shortcuts({ sidebar = false }: { sidebar?: boolean }) {
           : "rounded-[18px] bg-hover hover:bg-active",
       )}
       key={short}
-      href={`/courses#room-${index}`}
+      href={`/courses?room=${index}`}
     >
       <Icon />
       {short}
@@ -168,9 +168,7 @@ export function AppSidebar({
         <div
           className={cn(
             "grid flex-none [transition:grid-template-rows_.33s,opacity_.18s,margin_.28s]",
-            wide
-              ? "mt-1 grid-rows-[1fr]"
-              : "-mt-3 grid-rows-[0fr] opacity-0",
+            wide ? "mt-1 grid-rows-[1fr]" : "-mt-3 grid-rows-[0fr] opacity-0",
           )}
           inert={!wide}
         >
