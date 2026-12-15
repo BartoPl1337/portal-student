@@ -1,0 +1,66 @@
+.portal-calendar .ec {
+  color-scheme: dark;
+  --ec-bg-color: var(--base);
+  --ec-border-color: #e4ffff21;
+  --ec-highlight-color: color-mix(in srgb, var(--accent) 6%, transparent);
+  --ec-today-bg-color: var(--active);
+  --ec-event-col-gap: 3px;
+  font-size: 12px;
+}
+.portal-calendar .ec-main {
+  border: none;
+  border-radius: 0 0 1rem 1rem;
+}
+.portal-calendar .ec-time-grid .ec-header {
+  display: none;
+}
+.portal-calendar .ec-event {
+  border-inline-start: 3px solid currentColor;
+  border-radius: 6px;
+  padding: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: grab;
+}
+.portal-calendar .ec-event:is(.is-active, :focus-visible, :hover) {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.portal-calendar .ec-sidebar {
+  color: #d3dfe5;
+}
+.portal-calendar .ec-day-grid .ec-day {
+  min-height: 84px;
+}
+@media (width < 850px) {
+  .portal-calendar .ec-week-view .ec-header {
+    display: grid;
+  }
+  .portal-calendar .ec-day-grid .ec-event {
+    height: 10px;
+    padding: 0;
+  }
+  .portal-calendar .ec-day-grid .ec-event-body {
+    opacity: 0;
+  }
+}
+.portal-calendar .ec-toolbar {
+  display: none;
+}
+.portal-calendar .ec-sidebar .ec-slot:first-child {
+  visibility: visible;
+  inset-block-start: 0;
+}
+.portal-calendar .ec-time-grid .ec-event {
+  padding-block: 2px;
+}
+@media (width >= 850px) {
+  .portal-calendar .ec-day-grid .ec-day {
+    min-height: 0;
+  }
+  .portal-calendar .ec-main {
+    scrollbar-width: thin;
+  }
+  .portal-calendar .ec-time-grid .ec-event {
+    line-height: 1.25;
+  }
+}

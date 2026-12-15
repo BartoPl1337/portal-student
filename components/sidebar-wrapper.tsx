@@ -17,22 +17,24 @@ import { authClient } from "@/lib/auth-client";
 import { AppSidebar, MoreMenu } from "./app-sidebar";
 import { DashboardHeader } from "./dashboard-header";
 import {
+  dateLabel,
   navigation,
   news,
   rooms,
-  schedule,
   today,
   unreadMessages,
 } from "./portal-data";
 import { PreferencesPanel, usePreferences } from "./portal-preferences";
 
+import { useCalendarEvents } from "./use-calendar-events";
+
 type Modal = { title: string; body?: ReactNode };
 function usePortalState() {
-  const [events, setEvents] = useState(schedule);
   const [done, setDone] = useState<string[]>([]);
   const [day, setDay] = useState(today);
   const [modal, open] = useState<Modal | null>(null);
   const { data: session } = authClient.useSession();
+  const { events, setEvents } = useCalendarEvents(session?.user.id);
   const customize = () => open({ title: "Wygląd i nawigacja" });
   const notice = ({ title, text, author }: (typeof news)[number]) =>
     open({
@@ -68,7 +70,7 @@ export function usePortal() {
 function SearchResults() {
   const { events, setDay } = usePortal();
   const [query, setQuery] = useState("");
-  const items: { label: string; href: string; day?: number }[] = [
+  const items: { label: string; href: string; day?: string }[] = [
     ...navigation,
     ...rooms.flatMap((room, index) =>
       [room.name, ...room.files].map((label) => ({
@@ -81,7 +83,7 @@ function SearchResults() {
       href: `/announcements#news-${index}`,
     })),
     ...events.map((entry) => ({
-      label: `${entry.name} · ${entry.day} maja, ${entry.start}`,
+      label: `${entry.name} · ${dateLabel(entry.day)}, ${entry.start}`,
       href: "/calendar",
       day: entry.day,
     })),
@@ -250,7 +252,13 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
             )}
             key={path}
           >
-            <div className="mx-auto max-w-[1210px] px-[clamp(26px,3.4vw,60px)] pb-[26px] motion-safe:animate-portal compact:px-7 compact:pb-[15px] short:pb-[15px] mobile:px-[17px] mobile:pb-[18px]">
+            <div
+              className={cn(
+                "mx-auto max-w-[1210px] px-[clamp(26px,3.4vw,60px)] pb-[26px] motion-safe:animate-portal compact:px-7 compact:pb-[15px] short:pb-[15px] mobile:px-[17px] mobile:pb-[18px]",
+                path === "/calendar" &&
+                  "min-[850px]:flex min-[850px]:h-full min-[850px]:flex-col min-[850px]:pb-4 min-[850px]:[&>header]:mb-3 min-[850px]:[&>header]:h-14 min-[850px]:[&>header]:shrink-0",
+              )}
+            >
               <DashboardHeader
                 label={
                   navigation.find((item) => item.href === path)?.label ?? ""
