@@ -1,11 +1,15 @@
 import { RoomList } from "@/components/room-list";
-import { heading } from "@/components/portal-styles";
 
-export default function CoursesPage() {
+export default async function CoursesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ room?: string | string[]; tab?: string | string[] }>;
+}) {
+  const { room, tab } = await searchParams;
   return (
-    <>
-      <h1 className={heading}>Pokoje</h1>
-      <RoomList />
-    </>
+    <RoomList
+      showAnnouncement={tab === "announcements"}
+      selected={typeof room === "string" ? room : undefined}
+    />
   );
 }

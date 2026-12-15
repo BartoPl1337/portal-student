@@ -56,7 +56,7 @@ function EventDetails({ entry }: { entry: Entry }) {
           Usuń własne wydarzenie
         </button>
       ) : room !== undefined ? (
-        <Link className={primaryButton} href={`/courses#room-${room}`}>
+        <Link className={primaryButton} href={`/courses?room=${room}`}>
           Otwórz pokój
         </Link>
       ) : (

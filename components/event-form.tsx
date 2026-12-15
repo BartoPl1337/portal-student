@@ -88,7 +88,7 @@ export function EventForm({
           {entry.room !== undefined && (
             <Link
               className="rounded-lg p-1 text-accent"
-              href={`/courses#room-${entry.room}`}
+              href={`/courses?room=${entry.room}`}
             >
               Otwórz pokój
             </Link>
