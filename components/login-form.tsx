@@ -166,6 +166,7 @@ export default function LoginForm() {
     <main
       id="studio"
       className={cn(portal, "grid min-h-dvh place-items-center px-4 py-6")}
+      data-light={prefs.light}
       data-wall={prefs.wall}
       style={style}
       lang="pl"
@@ -173,7 +174,7 @@ export default function LoginForm() {
       <section
         className={cn(
           panel,
-          "w-full max-w-md px-[clamp(22px,5vw,40px)] py-[clamp(30px,5vw,42px)] text-center [&_[role=alert]]:font-semibold [&_[role=alert]]:text-[#ffcebf]",
+          "w-full max-w-md px-[clamp(22px,5vw,40px)] py-[clamp(30px,5vw,42px)] text-center [&_[role=alert]]:font-semibold [&_[role=alert]]:text-urgent",
         )}
         aria-labelledby="login-title"
       >

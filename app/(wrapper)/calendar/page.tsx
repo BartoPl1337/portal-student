@@ -1,5 +1,1 @@
-import Dashboard from "@/components/dashboard";
-
-export default function CalendarPage() {
-  return <Dashboard home={false} />;
-}
+export { default } from "@/components/calendar";

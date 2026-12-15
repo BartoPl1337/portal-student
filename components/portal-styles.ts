@@ -1,5 +1,5 @@
 export const portal =
-  "relative isolate overflow-hidden bg-(--base) font-sans text-[15px] leading-[1.45] tracking-[-0.15px] text-ink scheme-dark before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-[image:var(--picture)] before:bg-cover before:bg-center before:filter-(--filter) data-[wall=2]:before:opacity-55 data-[wall=3]:before:brightness-65";
+  "relative isolate overflow-hidden bg-(--base) font-sans text-[15px] leading-[1.45] tracking-[-0.15px] text-ink before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-[image:var(--picture)] before:bg-cover before:bg-center before:filter-(--filter) data-[light=true]:before:opacity-40 data-[light=false]:data-[wall=2]:before:opacity-55 data-[wall=3]:before:brightness-65";
 
 export const glass =
   "border border-edge shadow-glass backdrop-filter-(--glass) transition-[width,border-radius,background-color,box-shadow]";

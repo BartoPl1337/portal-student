@@ -1,11 +1,12 @@
 "use client";
 
 import { revalidateLogic, useForm } from "@tanstack/react-form";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
-import { dateLabel, days, today } from "./portal-data";
+import { today, type Entry } from "./portal-data";
 import { PortalField, PortalInput, SubmitButton } from "./portal-form";
-import { field as selectStyle } from "./portal-styles";
+import { chip } from "./portal-styles";
 import { usePortal } from "./sidebar-wrapper";
 
 const eventSchema = z
@@ -15,7 +16,12 @@ const eventSchema = z
       .trim()
       .min(1, "Podaj nazwę wydarzenia.")
       .max(65, "Nazwa może mieć najwyżej 65 znaków."),
-    day: z.number().refine((day) => days.includes(day), "Wybierz dzień."),
+    day: z.iso
+      .date("Wybierz dzień.")
+      .refine(
+        (day) => day >= "0002-01-01" && day <= "9998-12-31",
+        "Wybierz poprawny rok.",
+      ),
     start: z.iso.time({ precision: -1, error: "Podaj godzinę rozpoczęcia." }),
     end: z.iso.time({ precision: -1, error: "Podaj godzinę zakończenia." }),
   })
@@ -24,34 +30,44 @@ const eventSchema = z
     message: "Koniec musi być później niż początek.",
   });
 
-export function DayOptions() {
-  return days.map((day) => (
-    <option key={day} value={day}>
-      {dateLabel(day)}
-    </option>
-  ));
-}
-
 const times = [
   { name: "start", label: "Od" },
   { name: "end", label: "Do" },
 ] as const;
 
-export function CreateEvent({ day }: { day: number }) {
+export function EventForm({
+  day,
+  entry,
+  start = "16:00",
+  end = "16:45",
+}: {
+  day: string;
+  entry?: Entry;
+  start?: string;
+  end?: string;
+}) {
   const { setEvents, setDay, open } = usePortal();
   const router = useRouter();
   const form = useForm({
-    defaultValues: { name: "", day, start: "16:00", end: "16:45" },
+    defaultValues: {
+      name: entry?.name ?? "",
+      day,
+      start: entry?.start ?? start,
+      end: entry?.end ?? end,
+    },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: eventSchema },
     onSubmit: ({ value }) => {
-      const entry = {
+      const updated = {
+        ...(entry ?? { id: crypto.randomUUID(), detail: "Własne wydarzenie" }),
         ...value,
         name: value.name.trim(),
-        id: crypto.randomUUID(),
-        detail: "Własne wydarzenie",
       };
-      setEvents((previous) => [...previous, entry]);
+      setEvents((previous) =>
+        entry
+          ? previous.map((item) => (item === entry ? updated : item))
+          : [...previous, updated],
+      );
       setDay(value.day);
       open(null);
       if (value.day !== today) router.push("/calendar");
@@ -66,6 +82,19 @@ export function CreateEvent({ day }: { day: number }) {
         void form.handleSubmit();
       }}
     >
+      {entry && !entry.id && (
+        <div className="flex items-center justify-between gap-2 text-sm text-dim">
+          {entry.detail}
+          {entry.room !== undefined && (
+            <Link
+              className="rounded-lg p-1 text-accent"
+              href={`/courses#room-${entry.room}`}
+            >
+              Otwórz pokój
+            </Link>
+          )}
+        </div>
+      )}
       <form.Field name="name">
         {(field) => (
           <PortalField name={field.name} label="Nazwa" meta={field.state.meta}>
@@ -88,17 +117,14 @@ export function CreateEvent({ day }: { day: number }) {
         {(field) => (
           <PortalField name={field.name} label="Dzień" meta={field.state.meta}>
             {(props) => (
-              <select
+              <PortalInput
                 {...props}
-                className={selectStyle}
+                type="date"
+                required
                 value={field.state.value}
                 onBlur={field.handleBlur}
-                onChange={(event) =>
-                  field.handleChange(Number(event.target.value))
-                }
-              >
-                <DayOptions />
-              </select>
+                onChange={(event) => field.handleChange(event.target.value)}
+              />
             )}
           </PortalField>
         )}
@@ -127,8 +153,22 @@ export function CreateEvent({ day }: { day: number }) {
           </form.Field>
         ))}
       </div>
-      <small>Wydarzenie będzie widoczne do odświeżenia strony.</small>
-      <SubmitButton>Dodaj do kalendarza</SubmitButton>
+      <small>Zmiany zapisują się w tej przeglądarce.</small>
+      <SubmitButton>
+        {entry ? "Zapisz zmiany" : "Dodaj do kalendarza"}
+      </SubmitButton>
+      {entry?.id && (
+        <button
+          type="button"
+          className={chip}
+          onClick={() => {
+            setEvents((prev) => prev.filter((item) => item !== entry));
+            open(null);
+          }}
+        >
+          Usuń wydarzenie
+        </button>
+      )}
     </form>
   );
 }

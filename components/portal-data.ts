@@ -86,21 +86,24 @@ export const news = [
   },
 ];
 
-export const today = 12;
+export const today = "2026-05-12";
 export const clock = "09:55";
 
 export type Entry = {
-  day: number;
+  day: string;
   start: string;
   end: string;
   name: string;
   detail: string;
   room?: number;
   id?: string;
+  sourceId?: string;
+  links?: string[];
 };
 export const schedule: Entry[] = [
   {
-    day: 12,
+    sourceId: "analysis",
+    day: "2026-05-12",
     start: "08:15",
     end: "09:45",
     name: rooms[2].name,
@@ -108,7 +111,9 @@ export const schedule: Entry[] = [
     room: 2,
   },
   {
-    day: 12,
+    sourceId: "algorithms",
+    links: ["exam"],
+    day: "2026-05-12",
     start: "10:15",
     end: "11:45",
     name: rooms[0].name,
@@ -116,7 +121,9 @@ export const schedule: Entry[] = [
     room: 0,
   },
   {
-    day: 12,
+    sourceId: "databases",
+    links: ["project"],
+    day: "2026-05-12",
     start: "12:15",
     end: "14:15",
     name: rooms[1].name,
@@ -124,21 +131,24 @@ export const schedule: Entry[] = [
     room: 1,
   },
   {
-    day: 12,
+    sourceId: "pixels",
+    day: "2026-05-12",
     start: "14:30",
     end: "15:30",
     name: "Zespół „Pixels”",
     detail: "Spotkanie · Discord",
   },
   {
-    day: 12,
+    sourceId: "jam",
+    day: "2026-05-12",
     start: "17:00",
     end: "18:00",
     name: "Game Jam",
     detail: "Otwarcie · aula A",
   },
   {
-    day: 13,
+    sourceId: "exam",
+    day: "2026-05-13",
     start: "10:15",
     end: "11:00",
     name: "Kolokwium",
@@ -146,14 +156,16 @@ export const schedule: Entry[] = [
     room: 0,
   },
   {
-    day: 14,
+    sourceId: "git",
+    day: "2026-05-14",
     start: "16:00",
     end: "17:00",
     name: "Warsztaty z Git",
     detail: "Sala 2.12",
   },
   {
-    day: 15,
+    sourceId: "project",
+    day: "2026-05-15",
     start: "12:00",
     end: "13:00",
     name: "Oddanie projektu",
@@ -161,7 +173,8 @@ export const schedule: Entry[] = [
     room: 1,
   },
   {
-    day: 11,
+    sourceId: "tutorial",
+    day: "2026-05-11",
     start: "09:00",
     end: "10:30",
     name: rooms[2].name,
@@ -169,16 +182,31 @@ export const schedule: Entry[] = [
     room: 2,
   },
 ];
-const firstDay = 11;
-const weekdayNames = [
-  "Poniedziałek",
-  "Wtorek",
-  "Środa",
-  "Czwartek",
-  "Piątek",
-  "Sobota",
-  "Niedziela",
-];
-export const days = weekdayNames.map((_, index) => firstDay + index);
-export const dateLabel = (day: number) =>
-  `${weekdayNames[day - firstDay]}, ${day} maja`;
+
+// Daty planu są dniami kalendarzowymi, niezależnymi od strefy urządzenia.
+export function addDays(day: string, count: number) {
+  const date = new Date(day);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+
+export function weekOf(day: string) {
+  const offset = (new Date(day).getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, i) => addDays(day, i - offset));
+}
+
+export function formatDate(day: string, options: Intl.DateTimeFormatOptions) {
+  const label = new Date(day).toLocaleDateString("pl-PL", {
+    ...options,
+    timeZone: "UTC",
+  });
+  return label[0].toUpperCase() + label.slice(1);
+}
+
+export const dateLabel = (day: string) =>
+  formatDate(day, { weekday: "long", day: "numeric", month: "long" });
+
+export function minutes(time: string) {
+  const [hours, minutes] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}

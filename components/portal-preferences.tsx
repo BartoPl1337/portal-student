@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 const title =
   "mt-[19px] mb-[9px] flex justify-between text-[14px] font-semibold";
 const choice =
-  "group min-w-0 flex-1 flex-col justify-center gap-[7px] rounded-xl py-1 text-[12px] text-dim aria-pressed:font-[620] aria-pressed:text-white mobile:text-[11px]";
+  "group min-w-0 flex-1 flex-col justify-center gap-[7px] rounded-xl py-1 text-[12px] text-dim aria-pressed:font-[620] aria-pressed:text-ink mobile:text-[11px]";
 const sample =
   "grid place-items-center group-aria-pressed:outline-2 group-aria-pressed:outline-offset-2 group-aria-pressed:outline-accent";
 const settingsButton = cn(
@@ -44,13 +44,38 @@ const wallpapers = [
 const customWall = 3;
 
 const palettes = [
-  ["Granat", "#afceff", "#0c1937", "none"],
-  ["Jadeit", "#a0f1d8", "#071e21", "hue-rotate(-64deg) saturate(.88)"],
-  ["Wiśnia", "#ffbed2", "#280f1d", "hue-rotate(114deg) saturate(.83)"],
-  ["Bursztyn", "#ffd19b", "#271a11", "hue-rotate(170deg) saturate(.84)"],
-  ["Srebro", "#e7edf4", "#151b22", "grayscale(.95)"],
+  ["Granat", "#afceff", "#0c1937", "none", "#154484"],
+  [
+    "Jadeit",
+    "#a0f1d8",
+    "#071e21",
+    "hue-rotate(-64deg) saturate(.88)",
+    "#005748",
+  ],
+  [
+    "Wiśnia",
+    "#ffbed2",
+    "#280f1d",
+    "hue-rotate(114deg) saturate(.83)",
+    "#872449",
+  ],
+  [
+    "Bursztyn",
+    "#ffd19b",
+    "#271a11",
+    "hue-rotate(170deg) saturate(.84)",
+    "#794007",
+  ],
+  ["Srebro", "#e7edf4", "#151b22", "grayscale(.95)", "#354458"],
 ];
-const defaults = { wide: false, color: 1, wall: 0, opacity: 65, photo: "" };
+const defaults = {
+  light: false,
+  wide: false,
+  color: 1,
+  wall: 0,
+  opacity: 65,
+  photo: "",
+};
 const storageKey = "student-portal-glass-v1";
 type Preferences = typeof defaults;
 
@@ -71,7 +96,7 @@ function readPreferences(): Preferences {
       !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(saved.photo))
   )
     return defaults;
-  return saved;
+  return { ...saved, light: saved.light === true };
 }
 
 export function usePreferences() {
@@ -103,11 +128,11 @@ export function usePreferences() {
       setTemporary(true);
     }
   }
-  const [, accent, base, filter] = palettes[prefs.color];
+  const [, accent, base, filter, lightAccent] = palettes[prefs.color];
   const wallpaper = wallpapers[prefs.wall];
   const style = {
-    "--accent": accent,
-    "--base": base,
+    "--accent": prefs.light ? lightAccent : accent,
+    "--base": prefs.light ? `color-mix(in srgb, ${accent} 12%, white)` : base,
     "--custom": `url("${prefs.photo}")`,
     "--filter": wallpaper.filter ?? filter,
     "--picture": wallpaper.image,
@@ -167,7 +192,7 @@ export function PreferencesPanel({
                 background: `linear-gradient(145deg,${accent},${base})`,
               }}
             >
-              {prefs.color === color && <Check />}
+              {prefs.color === color && <Check className="text-white" />}
             </span>
             {name}
           </button>
