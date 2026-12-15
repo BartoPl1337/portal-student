@@ -58,7 +58,7 @@ export function CalendarDetails({ id }: { id: string }) {
           {category(entry).name}
         </span>
         {linked.some((item) => item.sourceId === "exam") && (
-          <span className="rounded-full bg-red-300/10 px-2 py-1 text-[11px] text-red-200">
+          <span className="rounded-full bg-red-300/10 px-2 py-1 text-[11px] text-urgent">
             Kolokwium
           </span>
         )}

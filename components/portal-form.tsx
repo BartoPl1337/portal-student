@@ -54,7 +54,7 @@ export function PortalField({
       {invalid && (
         <FieldError
           id={errorId}
-          className="mt-[3px] text-[13px] leading-[1.45] font-semibold text-[#ffcebf]"
+          className="mt-[3px] text-[13px] leading-[1.45] font-semibold text-urgent"
           errors={meta.errors}
         />
       )}
