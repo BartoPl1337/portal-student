@@ -20,9 +20,10 @@ import {
   Sigma,
   User,
   Workflow,
+  type LucideIcon,
 } from "lucide-react";
 
-export const unreadMessages = 4;
+export const unreadMessages = 2;
 
 export const navigation = [
   { label: "Dzisiaj", href: "/", icon: House, dock: true },
@@ -36,17 +37,39 @@ export const navigation = [
     href: "/messages",
     icon: MessageCircle,
     dock: true,
-    count: unreadMessages,
+    isMessages: true,
   },
   { label: "Mój profil", href: "/profile", icon: User, secondary: true },
   { label: "Ustawienia", href: "/settings", icon: Settings, secondary: true },
 ];
+
+export const courseIconMap: Record<string, LucideIcon> = {
+  workflow: Workflow,
+  database: Database,
+  sigma: Sigma,
+  code: CodeXml,
+  network: Network,
+  terminal: Terminal,
+  git: GitBranch,
+  box: Box,
+  brain: BrainCircuit,
+  binary: Binary,
+  languages: Languages,
+  scale: Scale,
+  book: BookOpen,
+};
+
+export function resolveCourseIcon(name?: string | null): LucideIcon {
+  if (!name) return BookOpen;
+  return courseIconMap[name] ?? BookOpen;
+}
 
 export const rooms = [
   {
     name: "Algorytmy i struktury danych",
     short: "Algorytmy",
     icon: Workflow,
+    iconKey: "workflow",
     tone: "#9081ed",
     instructor: "dr Anna Mazur",
     group: "Grupa 2",
@@ -92,6 +115,7 @@ export const rooms = [
     name: "Bazy danych",
     short: "Bazy danych",
     icon: Database,
+    iconKey: "database",
     tone: "#42b9a2",
     instructor: "dr Michał Lis",
     group: "Grupa 2",
@@ -116,6 +140,7 @@ export const rooms = [
     name: "Analiza matematyczna",
     short: "Analiza mat.",
     icon: Sigma,
+    iconKey: "sigma",
     tone: "#81a8f9",
     instructor: "prof. Adam Nowak",
     group: "Grupa 2",
@@ -141,6 +166,7 @@ export const rooms = [
       name: "Programowanie obiektowe",
       short: "Programowanie",
       icon: CodeXml,
+      iconKey: "code",
       instructor: "dr Marta Zielińska",
       tone: "#e7a26f",
     },
@@ -148,6 +174,7 @@ export const rooms = [
       name: "Sieci komputerowe",
       short: "Sieci",
       icon: Network,
+      iconKey: "network",
       instructor: "mgr Piotr Wiśniewski",
       tone: "#64b9ee",
     },
@@ -155,6 +182,7 @@ export const rooms = [
       name: "Systemy operacyjne",
       short: "Systemy",
       icon: Terminal,
+      iconKey: "terminal",
       instructor: "dr Paweł Wójcik",
       tone: "#85bf90",
     },
@@ -162,6 +190,7 @@ export const rooms = [
       name: "Inżynieria oprogramowania",
       short: "Inżynieria",
       icon: GitBranch,
+      iconKey: "git",
       instructor: "dr Ewa Kamińska",
       tone: "#c58ce2",
     },
@@ -169,6 +198,7 @@ export const rooms = [
       name: "Grafika komputerowa",
       short: "Grafika",
       icon: Box,
+      iconKey: "box",
       instructor: "mgr Julia Kowal",
       tone: "#ea869b",
     },
@@ -176,6 +206,7 @@ export const rooms = [
       name: "Sztuczna inteligencja",
       short: "AI",
       icon: BrainCircuit,
+      iconKey: "brain",
       instructor: "prof. Jan Król",
       tone: "#82b0f4",
     },
@@ -183,6 +214,7 @@ export const rooms = [
       name: "Matematyka dyskretna",
       short: "Matematyka",
       icon: Binary,
+      iconKey: "binary",
       instructor: "dr Alicja Wróbel",
       tone: "#63c7ba",
     },
@@ -190,6 +222,7 @@ export const rooms = [
       name: "Język angielski",
       short: "Angielski",
       icon: Languages,
+      iconKey: "languages",
       instructor: "mgr Olga Kaczmarek",
       tone: "#daac62",
     },
@@ -197,6 +230,7 @@ export const rooms = [
       name: "Etyka w IT",
       short: "Etyka",
       icon: Scale,
+      iconKey: "scale",
       instructor: "dr Kamil Zając",
       tone: "#b59cde",
     },
@@ -210,28 +244,44 @@ export const rooms = [
 ];
 
 export const tasks = [
-  { name: "Kolokwium", course: "Algorytmy", date: "Jutro", urgent: true },
   {
+    id: "demo-task-1",
+    name: "Kolokwium",
+    course: "Algorytmy",
+    offsetDays: 1,
+    urgent: true,
+  },
+  {
+    id: "demo-task-2",
     name: "Projekt nr 2",
     course: "Bazy danych",
-    date: "15 maja",
+    offsetDays: 3,
     urgent: false,
   },
-  { name: "Esej", course: "Etyka w IT", date: "20 maja", urgent: false },
+  {
+    id: "demo-task-3",
+    name: "Esej",
+    course: "Etyka w IT",
+    offsetDays: 8,
+    urgent: false,
+  },
 ];
 
 export const news = [
   {
+    id: "demo-news-0",
     title: "Godziny pracy dziekanatu",
-    text: "We wtorek, 12 maja, dziekanat będzie czynny od 10:00 do 14:00.",
+    text: "W najbliższy wtorek dziekanat będzie czynny wyjątkowo od 10:00 do 14:00.",
     author: "Dziekanat",
   },
   {
+    id: "demo-news-1",
     title: "Zapisy na warsztaty z Git",
     text: "Spotykamy się w czwartek o 16:00 w sali 2.12. Zabierz własny laptop.",
     author: "Koło programistów",
   },
   {
+    id: "demo-news-2",
     title: "Game Jam w auli A",
     text: "Start dzisiaj o 17:00. Zespoły można skompletować na miejscu.",
     author: "Samorząd",
@@ -248,90 +298,108 @@ export type Entry = {
   name: string;
   detail: string;
   room?: number;
+  courseId?: string;
+  courseTone?: string;
   id?: string;
   sourceId?: string;
+  convexId?: string;
+  isPersonal?: boolean;
+  canEdit?: boolean;
+  eventType?: "lecture" | "assignment" | "exam" | "other";
   links?: string[];
 };
-export const schedule: Entry[] = [
+
+const demoScheduleOffsets: Array<Omit<Entry, "day"> & { dayOffset: number }> = [
   {
     sourceId: "analysis",
-    day: "2026-05-12",
+    dayOffset: 0,
     start: "08:15",
     end: "09:45",
     name: rooms[2].name,
     detail: "Wykład · sala 1.38",
     room: 2,
+    eventType: "lecture",
   },
   {
     sourceId: "algorithms",
     links: ["exam"],
-    day: "2026-05-12",
+    dayOffset: 0,
     start: "10:15",
     end: "11:45",
     name: rooms[0].name,
     detail: "Ćwiczenia · sala 2.04",
     room: 0,
+    eventType: "lecture",
   },
   {
     sourceId: "databases",
     links: ["project"],
-    day: "2026-05-12",
+    dayOffset: 0,
     start: "12:15",
     end: "14:15",
     name: rooms[1].name,
     detail: "Laboratorium · sala 3.12",
     room: 1,
+    eventType: "lecture",
   },
   {
     sourceId: "pixels",
-    day: "2026-05-12",
+    dayOffset: 0,
     start: "14:30",
     end: "15:30",
     name: "Zespół „Pixels”",
     detail: "Spotkanie · Discord",
+    isPersonal: true,
+    canEdit: true,
+    eventType: "other",
   },
   {
     sourceId: "jam",
-    day: "2026-05-12",
+    dayOffset: 0,
     start: "17:00",
     end: "18:00",
     name: "Game Jam",
     detail: "Otwarcie · aula A",
+    eventType: "other",
   },
   {
     sourceId: "exam",
-    day: "2026-05-13",
+    dayOffset: 1,
     start: "10:15",
     end: "11:00",
     name: "Kolokwium",
     detail: "Algorytmy · sala 2.04",
     room: 0,
+    eventType: "exam",
   },
   {
     sourceId: "git",
-    day: "2026-05-14",
+    dayOffset: 2,
     start: "16:00",
     end: "17:00",
     name: "Warsztaty z Git",
     detail: "Sala 2.12",
+    eventType: "other",
   },
   {
     sourceId: "project",
-    day: "2026-05-15",
+    dayOffset: 3,
     start: "12:00",
     end: "13:00",
     name: "Oddanie projektu",
     detail: "Bazy danych",
     room: 1,
+    eventType: "assignment",
   },
   {
     sourceId: "tutorial",
-    day: "2026-05-11",
+    dayOffset: -1,
     start: "09:00",
     end: "10:30",
     name: rooms[2].name,
     detail: "Ćwiczenia · sala 1.01",
     room: 2,
+    eventType: "lecture",
   },
 ];
 
@@ -341,6 +409,216 @@ export function addDays(day: string, count: number) {
   date.setUTCDate(date.getUTCDate() + count);
   return date.toISOString().slice(0, 10);
 }
+
+export function buildDemoSchedule(baseDay: string): Entry[] {
+  return demoScheduleOffsets.map(({ dayOffset, ...rest }) => ({
+    ...rest,
+    day: addDays(baseDay, dayOffset),
+    canEdit: true,
+  }));
+}
+
+export const schedule: Entry[] = buildDemoSchedule(today);
+
+export type DemoConversation = {
+  id: string;
+  title: string;
+  roleLabel: string;
+  unread: boolean;
+  messages: Array<{
+    id: string;
+    authorName: string;
+    isMine: boolean;
+    content: string;
+    timeLabel: string;
+  }>;
+};
+
+export const initialDemoConversations: DemoConversation[] = [
+  {
+    id: "demo-conv-1",
+    title: "Ola Bąk",
+    roleLabel: "Studentka · Grupa 2",
+    unread: true,
+    messages: [
+      {
+        id: "m1",
+        authorName: "Ola Bąk",
+        isMine: false,
+        content:
+          "Hej! Masz chwilę na wspólną powtórkę przed kolokwium z algorytmów?",
+        timeLabel: "09:15",
+      },
+      {
+        id: "m2",
+        authorName: "Ty",
+        isMine: true,
+        content: "Jasne, o 16:00 w bibliotece?",
+        timeLabel: "09:20",
+      },
+      {
+        id: "m3",
+        authorName: "Ola Bąk",
+        isMine: false,
+        content: "Super, zarezerwuję stolik na drugim piętrze!",
+        timeLabel: "09:24",
+      },
+    ],
+  },
+  {
+    id: "demo-conv-2",
+    title: "Jan Kot",
+    roleLabel: "Student · Projekt Bazy danych",
+    unread: true,
+    messages: [
+      {
+        id: "m4",
+        authorName: "Jan Kot",
+        isMine: false,
+        content: "Wrzuciłem wstępny diagram ERD do repozytorium. Zerkniesz?",
+        timeLabel: "Wczoraj, 19:40",
+      },
+    ],
+  },
+  {
+    id: "demo-conv-3",
+    title: "dr Anna Mazur",
+    roleLabel: "Prowadząca · Algorytmy",
+    unread: false,
+    messages: [
+      {
+        id: "m5",
+        authorName: "dr Anna Mazur",
+        isMine: false,
+        content: "Przypominam o materiałach z wykładu 6 w pokoju przedmiotu.",
+        timeLabel: "Wczoraj, 12:10",
+      },
+    ],
+  },
+];
+
+export type DemoForumThread = {
+  id: string;
+  title: string;
+  content: string;
+  courseName: string;
+  tags: string[];
+  authorName: string;
+  createdLabel: string;
+  isMine?: boolean;
+  replies: Array<{
+    id: string;
+    authorName: string;
+    content: string;
+    createdLabel: string;
+    isMine?: boolean;
+  }>;
+};
+
+export const initialDemoForumThreads: DemoForumThread[] = [
+  {
+    id: "demo-thread-1",
+    title: "Czy trzeba znać sortowanie przez scalanie na kolokwium?",
+    content:
+      "Przygotowuję się do jutrzejszego kolokwium z algorytmów. Czy wystarczy złożoność i idea, czy trzeba umieć rozpisać tablicę krok po kroku?",
+    courseName: "Algorytmy",
+    tags: ["Algorytmy", "Kolokwium"],
+    authorName: "Ola Bąk",
+    createdLabel: "Dzisiaj, 08:45",
+    replies: [
+      {
+        id: "r1",
+        authorName: "dr Anna Mazur",
+        content:
+          "Tak, proszę przećwiczyć rozpisanie kolejnych etapów scalania oraz oszacowanie złożoności pamięciowej.",
+        createdLabel: "Dzisiaj, 09:10",
+      },
+      {
+        id: "r2",
+        authorName: "Piotr Maj",
+        content:
+          "W PDF-ie z wykładu 6 na stronie 4 jest dokładnie taki przykład krok po kroku.",
+        createdLabel: "Dzisiaj, 09:22",
+      },
+    ],
+  },
+  {
+    id: "demo-thread-2",
+    title: "Czy można oddać projekt nr 2 z Baz danych w parach?",
+    content:
+      "W opisie zadania nie było wprost napisane o wielkości zespołów. Czy możemy oddać projekt w dwie osoby?",
+    courseName: "Bazy danych",
+    tags: ["Bazy danych", "Projekt"],
+    authorName: "Jan Kot",
+    createdLabel: "Wczoraj, 16:30",
+    replies: [
+      {
+        id: "r3",
+        authorName: "dr Michał Lis",
+        content:
+          "Tak, praca w parach jest mile widziana — wpiszcie obie osoby na stronie tytułowej raportu.",
+        createdLabel: "Wczoraj, 17:05",
+      },
+    ],
+  },
+  {
+    id: "demo-thread-3",
+    title: "Jak przygotować się do wykładu o całkach oznaczonych?",
+    content: "Które zadania z zestawu warto przerobić przed środowym wykładem?",
+    courseName: "Analiza mat.",
+    tags: ["Analiza mat."],
+    authorName: "Ewa Wrona",
+    createdLabel: "2 dni temu",
+    replies: [
+      {
+        id: "r4",
+        authorName: "prof. Adam Nowak",
+        content:
+          "Zacznij od trzech pierwszych przykładów z materiałów do wykładu i powtórz pochodną iloczynu.",
+        createdLabel: "2 dni temu",
+      },
+    ],
+  },
+];
+
+export type DemoNotification = {
+  id: string;
+  content: string;
+  href: string;
+  isRead: boolean;
+  type: "new_message" | "forum_reply" | "new_material" | "new_announcement";
+};
+
+export const initialDemoNotifications: DemoNotification[] = [
+  {
+    id: "demo-notif-1",
+    type: "new_message",
+    content: "Ola Bąk: Super, zarezerwuję stolik na drugim piętrze!",
+    href: "/messages",
+    isRead: false,
+  },
+  {
+    id: "demo-notif-2",
+    type: "new_material",
+    content: "Algorytmy · Sortowanie przez scalanie.pdf",
+    href: "/courses?room=0",
+    isRead: false,
+  },
+  {
+    id: "demo-notif-3",
+    type: "forum_reply",
+    content: "dr Anna Mazur odpowiedziała w wątku o kolokwium",
+    href: "/forum",
+    isRead: false,
+  },
+  {
+    id: "demo-notif-4",
+    type: "new_announcement",
+    content: "Dziekanat · Godziny pracy dziekanatu",
+    href: "/announcements",
+    isRead: true,
+  },
+];
 
 export function weekOf(day: string) {
   const offset = (new Date(day).getUTCDay() + 6) % 7;

@@ -32,5 +32,11 @@ jobs:
         run: bun run lint
       - name: Typecheck
         run: bun run typecheck
+      - name: Typecheck Convex
+        run: bun run typecheck:convex
+      - name: Test
+        run: bun run test:once
       - name: Build
         run: bun run build
+      - name: Verify protected routes in production build
+        run: bun run test:routes

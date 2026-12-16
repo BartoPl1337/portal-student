@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pencil, Plus, X } from "lucide-react";
+import { toast } from "sonner";
 import { category, eventId, linkedEvents, categories } from "./calendar-layout";
 import { dateLabel, formatDate, type Entry } from "./portal-data";
 import { usePortal } from "./sidebar-wrapper";
@@ -11,23 +12,20 @@ const card = "rounded-2xl border border-rule bg-(--base)/35 p-3.5 text-[13px]";
 const caption = "text-xs font-bold text-dim";
 
 export function Marker({ entry }: { entry: Entry }) {
+  const isExam = entry.eventType === "exam" || entry.sourceId === "exam";
   return (
     <span
-      aria-label={
-        entry.sourceId === "exam" ? "Kolokwium" : "Powiązane wydarzenie"
-      }
+      aria-label={isExam ? "Kolokwium" : "Powiązane wydarzenie"}
       className={cn(
         "inline-block size-2 shrink-0",
-        entry.sourceId === "exam"
-          ? "rounded-[2px] bg-[#ff918d]"
-          : "rounded-full bg-dim",
+        isExam ? "rounded-[2px] bg-[#ff918d]" : "rounded-full bg-dim",
       )}
     />
   );
 }
 
 export function CalendarDetails({ id }: { id: string }) {
-  const { events, setEvents, open } = usePortal();
+  const { events, updateEventLinks, open } = usePortal();
   const [adding, setAdding] = useState(false);
   const entry = events.find((item) => eventId(item) === id);
   if (!entry)
@@ -39,11 +37,13 @@ export function CalendarDetails({ id }: { id: string }) {
     .filter((item) => item !== entry && !linked.includes(item))
     .sort((a, b) => (a.day + a.start).localeCompare(b.day + b.start));
   function update(links: string[]) {
-    setEvents((prev) =>
-      prev.map((item) => (item === entry ? { ...item, links } : item)),
+    if (!entry) return;
+    void updateEventLinks(entry, links).catch(() =>
+      toast.error("Nie udało się zapisać powiązań."),
     );
     setAdding(false);
   }
+  const canModify = entry.canEdit !== false;
   return (
     <section
       aria-label="Szczegóły wydarzenia"
@@ -57,23 +57,27 @@ export function CalendarDetails({ id }: { id: string }) {
         >
           {category(entry).name}
         </span>
-        {linked.some((item) => item.sourceId === "exam") && (
+        {linked.some(
+          (item) => item.eventType === "exam" || item.sourceId === "exam",
+        ) && (
           <span className="rounded-full bg-red-300/10 px-2 py-1 text-[11px] text-urgent">
             Kolokwium
           </span>
         )}
-        <button
-          aria-label="Edytuj wydarzenie"
-          className={cn(iconButton, "ml-auto p-1.5 [&_svg]:size-4")}
-          onClick={() =>
-            open({
-              title: "Edytuj wydarzenie",
-              body: <EventForm day={entry.day} entry={entry} />,
-            })
-          }
-        >
-          <Pencil />
-        </button>
+        {canModify && (
+          <button
+            aria-label="Edytuj wydarzenie"
+            className={cn(iconButton, "ml-auto p-1.5 [&_svg]:size-4")}
+            onClick={() =>
+              open({
+                title: "Edytuj wydarzenie",
+                body: <EventForm day={entry.day} entry={entry} />,
+              })
+            }
+          >
+            <Pencil />
+          </button>
+        )}
       </div>
       <h2 className="mt-2 leading-tight wrap-anywhere">{entry.name}</h2>
       <div className="mt-2 text-dim">
@@ -96,15 +100,19 @@ export function CalendarDetails({ id }: { id: string }) {
                 {item.start}
               </div>
             </div>
-            <button
-              aria-label={`Odepnij ${item.name}`}
-              className="rounded-full p-1.5 text-dim [&_svg]:size-4"
-              onClick={() =>
-                update(entry.links!.filter((key) => key !== eventId(item)))
-              }
-            >
-              <X />
-            </button>
+            {canModify && (
+              <button
+                aria-label={`Odepnij ${item.name}`}
+                className="rounded-full p-1.5 text-dim [&_svg]:size-4"
+                onClick={() =>
+                  update(
+                    (entry.links ?? []).filter((key) => key !== eventId(item)),
+                  )
+                }
+              >
+                <X />
+              </button>
+            )}
           </div>
         ))}
         {adding ? (
@@ -126,6 +134,7 @@ export function CalendarDetails({ id }: { id: string }) {
             ))}
           </select>
         ) : (
+          canModify &&
           available.length > 0 && (
             <button
               className={cn(

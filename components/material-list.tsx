@@ -1,11 +1,15 @@
 "use client";
 
-import { FileText, Search, Star } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import { FileText, Search, Star, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import Link from "next/link";
-import { PersonalFiles } from "./personal-files";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { formatShortDate } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
+import { PersonalFiles } from "./personal-files";
 import { formatDate, rooms } from "./portal-data";
 import {
   iconButton,
@@ -15,8 +19,23 @@ import {
 } from "./portal-styles";
 import { usePortal } from "./sidebar-wrapper";
 
-type Room = (typeof rooms)[number];
-const materials = rooms.flatMap((room) =>
+type DemoRoom = (typeof rooms)[number];
+
+export type LiveCourseMaterial = {
+  _id: Id<"courseResources">;
+  title: string;
+  description: string;
+  fileName: string;
+  url: string | null;
+  publishedAt: number;
+  isFavorite: boolean;
+  canDelete?: boolean;
+  courseName?: string;
+  courseShortName?: string;
+  instructor?: string;
+};
+
+const demoMaterials = rooms.flatMap((room) =>
   room.files.map((file) => ({ room, file })),
 );
 
@@ -29,7 +48,7 @@ function subscribe(refresh: () => void) {
   };
 }
 
-function useFavorites() {
+function useDemoFavorites() {
   const { user } = usePortal();
   const key = "student-favorites-v1:" + (user?.id ?? "guest");
   const saved = useSyncExternalStore(
@@ -43,7 +62,7 @@ function useFavorites() {
     },
     () => null,
   );
-  const favorites = new Set(saved ? saved.split(",") : []);
+  const favorites = new Set(saved ? saved.split(",").filter(Boolean) : []);
   function toggle(id: string) {
     if (!favorites.delete(id)) favorites.add(id);
     try {
@@ -56,14 +75,14 @@ function useFavorites() {
   return { favorites, toggle };
 }
 
-function FavoriteButton({
+function DemoFavoriteButton({
   file,
   full = false,
 }: {
-  file: Room["files"][number];
+  file: DemoRoom["files"][number];
   full?: boolean;
 }) {
-  const { favorites, toggle } = useFavorites();
+  const { favorites, toggle } = useDemoFavorites();
   const active = favorites.has(file.id);
   const label = active ? "Usuń z ulubionych" : "Dodaj do ulubionych";
   return (
@@ -83,13 +102,193 @@ function FavoriteButton({
   );
 }
 
-export function MaterialList({ room }: { room?: Room }) {
+export function LiveMaterialList({
+  items,
+  courseName,
+  inRoom = false,
+}: {
+  items: LiveCourseMaterial[];
+  courseName?: string;
+  inRoom?: boolean;
+}) {
   const { open } = usePortal();
-  const { favorites } = useFavorites();
+  const toggleFavorite = useMutation(api.materials.toggleFavorite);
+  const deleteResource = useMutation(api.materials.deleteCourseResource);
+  const [query, setQuery] = useState("");
+  const [starred, setStarred] = useState(false);
+
+  const term = query.trim().toLocaleLowerCase("pl-PL");
+  const filtered = items.filter(
+    (item) =>
+      (!starred || item.isFavorite) &&
+      (!term ||
+        `${item.title} ${item.description} ${item.fileName}`
+          .toLocaleLowerCase("pl-PL")
+          .includes(term)),
+  );
+
+  if (inRoom && !items.length) {
+    return (
+      <p className="py-3 text-dim">W tym pokoju nie ma jeszcze materiałów.</p>
+    );
+  }
+
+  return (
+    <>
+      {inRoom && (
+        <div className="mb-2 flex gap-2.5 text-sm text-dim mobile:gap-2">
+          <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-rule bg-hover px-3 focus-within:border-accent mobile:gap-2 mobile:px-2.5">
+            <Search className="size-[17px]" />
+            <input
+              type="search"
+              aria-label="Szukaj w materiałach"
+              placeholder="Szukaj w materiałach"
+              className="min-w-0 flex-1 py-2.5 text-ink placeholder:text-dim mobile:text-[13px]"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <button
+            aria-pressed={starred}
+            aria-label="Ulubione"
+            title="Ulubione"
+            className="min-h-11 justify-center rounded-xl border border-rule bg-hover px-3 aria-pressed:bg-active aria-pressed:text-accent"
+            onClick={() => setStarred(!starred)}
+          >
+            <Star className={cn("size-[17px]", starred && "fill-current")} />
+            <span className="max-[540px]:hidden">Ulubione</span>
+          </button>
+        </div>
+      )}
+      {!filtered.length && (
+        <p role="status" className="py-3 text-dim">
+          {term
+            ? "Brak pasujących materiałów."
+            : "Zaznacz gwiazdką materiał w pokoju, a pojawi się tutaj."}
+        </p>
+      )}
+      <ul>
+        {filtered.map((item) => {
+          const favLabel = item.isFavorite
+            ? "Usuń z ulubionych"
+            : "Dodaj do ulubionych";
+          return (
+            <li
+              key={item._id}
+              className="flex items-center gap-2 border-b border-rule last:border-0"
+            >
+              <button
+                className={cn(
+                  "min-w-0 flex-1 rounded-xl px-[3px] wrap-anywhere",
+                  inRoom
+                    ? "min-h-[62px] py-2 mobile:min-h-[70px]"
+                    : "min-h-[70px] py-3",
+                )}
+                onClick={() =>
+                  open({
+                    title: item.title,
+                    body: (
+                      <>
+                        <small>{courseName ?? item.courseName}</small>
+                        <p>{item.description}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {item.url && (
+                            <a
+                              className={primaryButton}
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener"
+                            >
+                              <FileText />
+                              Otwórz plik
+                            </a>
+                          )}
+                          <button
+                            className={primaryButton}
+                            onClick={() => {
+                              void toggleFavorite({ resourceId: item._id }).catch(
+                                () =>
+                                  toast.error(
+                                    "Nie udało się zaktualizować ulubionych.",
+                                  ),
+                              );
+                            }}
+                          >
+                            <Star
+                              className={
+                                item.isFavorite ? "fill-current" : undefined
+                              }
+                            />
+                            {favLabel}
+                          </button>
+                        </div>
+                      </>
+                    ),
+                  })
+                }
+              >
+                <FileText className={inRoom ? "text-accent" : "text-dim"} />
+                <span>
+                  <b className="font-[590]">{item.title}</b>
+                  <small className="text-[14px] mobile:text-[13px]">
+                    {inRoom
+                      ? item.description
+                      : `${item.courseShortName ?? ""} · ${item.instructor ?? ""}`}
+                  </small>
+                </span>
+              </button>
+              {inRoom && (
+                <time
+                  className="shrink-0 text-[13px] text-dim max-[540px]:hidden"
+                  dateTime={new Date(item.publishedAt).toISOString()}
+                >
+                  {formatShortDate(item.publishedAt)}
+                </time>
+              )}
+              <button
+                className={cn(
+                  iconButton,
+                  "size-11",
+                  item.isFavorite ? "text-accent" : "text-dim",
+                )}
+                title={favLabel}
+                aria-label={`${favLabel} – ${item.title}`}
+                onClick={() => {
+                  void toggleFavorite({ resourceId: item._id }).catch(() =>
+                    toast.error("Nie udało się zapisać ulubionych."),
+                  );
+                }}
+              >
+                <Star className={item.isFavorite ? "fill-current" : undefined} />
+              </button>
+              {item.canDelete && (
+                <button
+                  className={cn(iconButton, "size-11 text-dim hover:text-urgent")}
+                  aria-label={`Usuń materiał ${item.title}`}
+                  onClick={() => {
+                    void deleteResource({ resourceId: item._id })
+                      .then(() => toast.success("Usunięto materiał."))
+                      .catch(() => toast.error("Nie udało się usunąć materiału."));
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
+
+export function MaterialList({ room }: { room?: DemoRoom }) {
+  const { open } = usePortal();
+  const { favorites } = useDemoFavorites();
   const [query, setQuery] = useState("");
   const [starred, setStarred] = useState(false);
   const term = query.trim().toLocaleLowerCase("pl-PL");
-  const items = materials.filter(
+  const items = demoMaterials.filter(
     ({ room: course, file }) =>
       (!room || room === course) &&
       ((room && !starred) || favorites.has(file.id)) &&
@@ -166,7 +365,7 @@ export function MaterialList({ room }: { room?: Room }) {
                           <FileText />
                           Otwórz PDF
                         </a>
-                        <FavoriteButton file={file} full />
+                        <DemoFavoriteButton file={file} full />
                       </div>
                     </>
                   ),
@@ -194,7 +393,7 @@ export function MaterialList({ room }: { room?: Room }) {
                 })}
               </time>
             )}
-            <FavoriteButton file={file} />
+            <DemoFavoriteButton file={file} />
           </li>
         ))}
       </ul>
@@ -202,8 +401,16 @@ export function MaterialList({ room }: { room?: Room }) {
   );
 }
 
+function LiveFavoriteMaterialsSection() {
+  const favorites = useQuery(api.materials.listFavorites, {});
+  if (!favorites) {
+    return <p className="py-3 text-sm text-dim">Wczytywanie ulubionych…</p>;
+  }
+  return <LiveMaterialList items={favorites} />;
+}
+
 export function Materials() {
-  const { user, sessionPending } = usePortal();
+  const { user, sessionPending, isLive } = usePortal();
   if (sessionPending) return <p role="status">Wczytywanie plików…</p>;
   const owner = user?.id ?? "guest";
   return (
@@ -219,7 +426,7 @@ export function Materials() {
             Przejdź do pokoi
           </Link>
         </div>
-        <MaterialList />
+        {isLive ? <LiveFavoriteMaterialsSection /> : <MaterialList />}
       </section>
     </>
   );

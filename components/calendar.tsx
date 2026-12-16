@@ -33,14 +33,13 @@ import {
 import { EventForm } from "./event-form";
 import {
   addDays,
-  clock,
   dateLabel,
   formatDate,
   rooms,
-  today,
   weekOf,
   type Entry,
 } from "./portal-data";
+import { toast } from "sonner";
 import { CalendarDetails, CalendarLegend, Marker } from "./calendar-details";
 import { chip, iconButton, primaryButton } from "./portal-styles";
 import { usePortal } from "./sidebar-wrapper";
@@ -65,7 +64,7 @@ function withinDay({ event }: EC.EventDropInfo | EC.EventResizeInfo) {
 }
 
 export default function Calendar() {
-  const { events, setEvents, day, setDay, open } = usePortal();
+  const { events, updateEvent, day, setDay, open, today, clock } = usePortal();
   const [view, setView] = useState("Tydzień");
   const [selected, select] = useState("");
   const [filters, showFilters] = useState(false);
@@ -155,13 +154,13 @@ export default function Calendar() {
   function change({ event }: EC.EventDropInfo | EC.EventResizeInfo) {
     const start = event.start.toTimeString().slice(0, 5);
     const end = event.end.toTimeString().slice(0, 5);
-    setEvents((prev) =>
-      prev.map((item) =>
-        eventId(item) === event.id
-          ? { ...item, day: localDay(event.start), start, end }
-          : item,
-      ),
-    );
+    const target = events.find((item) => eventId(item) === event.id);
+    if (!target) return;
+    void updateEvent(target, {
+      day: localDay(event.start),
+      start,
+      end,
+    }).catch(() => toast.error("Nie udało się zaktualizować wydarzenia."));
     select(String(event.id));
   }
   function edit(date: string, minute = 16 * 60) {
@@ -368,6 +367,7 @@ export default function Calendar() {
                 title: item.name,
                 start: item.day + "T" + item.start,
                 end: item.day + "T" + item.end,
+                editable: item.canEdit !== false,
                 textColor: category(item).color,
                 backgroundColor: `color-mix(in srgb, ${category(item).color} 19%, var(--base))`,
                 classNames: item === active ? ["is-active"] : [],

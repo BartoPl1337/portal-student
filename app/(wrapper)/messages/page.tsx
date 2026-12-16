@@ -1,11 +1,21 @@
-import { UnavailableModule } from "@/components/unavailable-module";
-import { heading } from "@/components/portal-styles";
+import { requirePortalSession } from "@/lib/portal-session";
+import type { Metadata } from "next";
+import { MessagesView } from "@/components/messages-view";
 
-export default function MessagesPage() {
+export const metadata: Metadata = { title: "Wiadomości" };
+
+export default async function MessagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ conversation?: string | string[] }>;
+}) {
+  await requirePortalSession();
+  const { conversation } = await searchParams;
   return (
-    <>
-      <h1 className={heading}>Wiadomości</h1>
-      <UnavailableModule />
-    </>
+    <MessagesView
+      initialConversation={
+        typeof conversation === "string" ? conversation : undefined
+      }
+    />
   );
 }

@@ -1,10 +1,20 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import LoginForm from "@/components/login-form";
-import { isAuthenticated } from "@/lib/auth-server";
+import { hasPortalSession } from "@/lib/portal-session";
+import {
+  parsePreferencesCookie,
+  preferencesCookieName,
+} from "@/lib/preferences";
 
-export const metadata = { title: "Logowanie | Student Portal" };
+export const metadata = { title: "Logowanie" };
 
 export default async function LoginPage() {
-  if (await isAuthenticated()) redirect("/");
-  return <LoginForm />;
+  const cookieStore = await cookies();
+  if (await hasPortalSession()) redirect("/");
+
+  const initialPreferences = parsePreferencesCookie(
+    cookieStore.get(preferencesCookieName)?.value,
+  );
+  return <LoginForm initialPreferences={initialPreferences} />;
 }

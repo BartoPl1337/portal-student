@@ -9,14 +9,10 @@ import { useState } from "react";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { Eye, EyeOff, Layers, LockKeyhole, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { z } from "zod";
 import { authClient } from "@/lib/auth-client";
+import { defaultPreferences, type Preferences } from "@/lib/preferences";
+import { loginSchema } from "@/lib/schemas/auth";
 import { usePreferences } from "./portal-preferences";
-
-const formSchema = z.object({
-  email: z.email("Podaj poprawny adres e-mail."),
-  password: z.string().min(8, "Hasło musi mieć co najmniej 8 znaków."),
-});
 
 const loginFields = [
   {
@@ -67,7 +63,7 @@ function CredentialsForm() {
   const form = useForm({
     defaultValues: { email: "", password: "" },
     validationLogic: revalidateLogic(),
-    validators: { onDynamic: formSchema },
+    validators: { onDynamic: loginSchema },
     onSubmit: async ({ value }) => {
       try {
         const { error } = await authClient.signIn.email(value);
@@ -81,6 +77,7 @@ function CredentialsForm() {
         }
         setRedirecting(true);
         router.replace("/");
+        router.refresh();
       } catch {
         setError(unavailable);
       }
@@ -160,8 +157,12 @@ function CredentialsForm() {
   );
 }
 
-export default function LoginForm() {
-  const { style, prefs } = usePreferences();
+export default function LoginForm({
+  initialPreferences = defaultPreferences,
+}: {
+  initialPreferences?: Preferences;
+}) {
+  const { style, prefs } = usePreferences(initialPreferences);
   return (
     <main
       id="studio"

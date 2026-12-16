@@ -1,50 +1,39 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { z } from "zod";
-import { schedule, rooms, type Entry } from "./portal-data";
+import { storedEventsSchema } from "@/lib/schemas/calendar";
+import { buildDemoSchedule, type Entry } from "./portal-data";
 
-const storedEvents = z.array(
-  z
-    .object({
-      name: z.string(),
-      detail: z.string(),
-      day: z.iso.date(),
-      start: z.iso.time({ precision: -1 }),
-      end: z.iso.time({ precision: -1 }),
-      id: z.string().optional(),
-      sourceId: z.string().optional(),
-      links: z.array(z.string()).optional(),
-      room: z
-        .number()
-        .int()
-        .min(0)
-        .max(rooms.length - 1)
-        .optional(),
-    })
-    .refine((entry) => entry.start < entry.end),
-);
+export function useDemoCalendarEvents(todayIso: string) {
+  const defaultSchedule = useMemo(() => buildDemoSchedule(todayIso), [todayIso]);
+  const key = `student-calendar-demo-v2:${todayIso}`;
+  const [state, setState] = useState<{ key: string; events: Entry[] }>({
+    key: "",
+    events: defaultSchedule,
+  });
 
-export function useCalendarEvents(userId?: string) {
-  const key = "student-calendar-v1:" + (userId ?? "guest");
-  const [state, setState] = useState({ key: "", events: schedule });
   useEffect(() => {
-    let events = schedule;
+    let loaded = defaultSchedule;
     try {
       const raw = localStorage.getItem(key);
-      if (raw)
-        events = storedEvents
+      if (raw) {
+        loaded = storedEventsSchema
           .parse(JSON.parse(raw))
           .map((item, index) =>
-            item.id || item.sourceId ? item : { ...schedule[index], ...item },
+            item.id || item.sourceId
+              ? item
+              : { ...defaultSchedule[index], ...item },
           );
+      }
     } catch {
-      toast.error("Nie udało się odczytać zapisanego planu.");
+      toast.error("Nie udało się odczytać zapisanego planu demo.");
     }
-    // Synchronize the shared portal state with the current account's browser storage.
+    // Synchronize the demo calendar state with browser storage for the active date.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState({ key, events });
-  }, [key]);
-  const events = state.key === key ? state.events : schedule;
+    setState({ key, events: loaded });
+  }, [key, defaultSchedule]);
+
+  const events = state.key === key ? state.events : defaultSchedule;
+
   function setEvents(update: (previous: Entry[]) => Entry[]) {
     const next = update(events);
     setState({ key, events: next });
@@ -54,5 +43,6 @@ export function useCalendarEvents(userId?: string) {
       toast.error("Zmiany będą widoczne tylko do odświeżenia strony.");
     }
   }
+
   return { events, setEvents };
 }

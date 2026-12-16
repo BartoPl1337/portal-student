@@ -14,16 +14,16 @@ export const categories = [
 
 export function category(entry: Entry) {
   return categories[
-    entry.id || entry.sourceId === "pixels"
+    entry.isPersonal || entry.id || entry.sourceId === "pixels"
       ? 1
-      : entry.room !== undefined
+      : entry.courseId !== undefined || entry.room !== undefined
         ? 0
         : 2
   ];
 }
 
 export function eventId(entry: Entry) {
-  return entry.id ?? entry.sourceId!;
+  return entry.convexId ?? entry.id ?? entry.sourceId ?? "";
 }
 
 export function linkedEvents(entry: Entry, events: Entry[]) {

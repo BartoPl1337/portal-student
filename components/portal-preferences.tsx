@@ -1,7 +1,20 @@
 import { chip, primaryButton } from "./portal-styles";
+import {
+  customWall,
+  defaultPreferences as defaults,
+  getPreferenceStyle,
+  palettes,
+  parsePreferences,
+  preferencesChangedEvent,
+  preferencesCookieName,
+  preferencesStorageKey as storageKey,
+  serializePreferencesCookie,
+  wallpapers,
+  type Preferences,
+} from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { Check, ImagePlus } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const title =
   "mt-[19px] mb-[9px] flex justify-between text-[14px] font-semibold";
@@ -13,99 +26,23 @@ const settingsButton = cn(
   chip,
   "px-3 py-[9px] text-[13px] mobile:px-[7px] mobile:text-[12px]",
 );
-// Indeksy tapet są zapisywane w localStorage.
-const wallpapers = [
-  {
-    name: "Góry",
-    image: "var(--night)",
-    preview: "bg-[image:var(--night)] filter-(--filter)",
-  },
-  {
-    name: "Jedwab",
-    image: "var(--silk)",
-    preview: "bg-[image:var(--silk)]",
-    filter: "brightness(.67)",
-  },
-  {
-    name: "Blask",
-    image:
-      "radial-gradient(ellipse at 2% 5%,var(--accent),transparent 48%),linear-gradient(var(--base),var(--base))",
-    preview:
-      "bg-[radial-gradient(ellipse_at_0%_0%,var(--accent),transparent_75%),linear-gradient(var(--base),var(--base))]",
-    filter: "none",
-  },
-  {
-    name: "Własna",
-    image: "var(--custom)",
-    preview: "bg-[image:var(--custom)]",
-    filter: "none",
-  },
-];
-const customWall = 3;
-
-const palettes = [
-  ["Granat", "#afceff", "#0c1937", "none", "#154484"],
-  [
-    "Jadeit",
-    "#a0f1d8",
-    "#071e21",
-    "hue-rotate(-64deg) saturate(.88)",
-    "#005748",
-  ],
-  [
-    "Wiśnia",
-    "#ffbed2",
-    "#280f1d",
-    "hue-rotate(114deg) saturate(.83)",
-    "#872449",
-  ],
-  [
-    "Bursztyn",
-    "#ffd19b",
-    "#271a11",
-    "hue-rotate(170deg) saturate(.84)",
-    "#794007",
-  ],
-  ["Srebro", "#e7edf4", "#151b22", "grayscale(.95)", "#354458"],
-];
-const defaults = {
-  light: false,
-  wide: false,
-  color: 1,
-  wall: 0,
-  opacity: 65,
-  photo: "",
-};
-const storageKey = "student-portal-glass-v1";
-type Preferences = typeof defaults;
-
-function readPreferences(): Preferences {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
-  if (
-    !saved ||
-    typeof saved.wide !== "boolean" ||
-    !Number.isInteger(saved.color) ||
-    !palettes[saved.color] ||
-    !Number.isInteger(saved.wall) ||
-    !wallpapers[saved.wall] ||
-    !Number.isInteger(saved.opacity) ||
-    saved.opacity < 45 ||
-    saved.opacity > 95 ||
-    typeof saved.photo !== "string" ||
-    ((saved.photo || saved.wall === customWall) &&
-      !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(saved.photo))
-  )
-    return defaults;
-  return { ...saved, light: saved.light === true };
+function writePreferenceCookie(prefs: Preferences) {
+  document.cookie = `${preferencesCookieName}=${serializePreferencesCookie(prefs)}; path=/; max-age=31536000; SameSite=Lax`;
 }
 
-export function usePreferences() {
-  const [prefs, setPrefs] = useState(defaults);
+export function usePreferences(initialPreferences: Preferences = defaults) {
+  const [prefs, setPrefs] = useState<Preferences>(initialPreferences);
   const [temporary, setTemporary] = useState(false);
+
   useEffect(() => {
     const sync = () => {
       try {
-        setPrefs(readPreferences());
+        const stored = localStorage.getItem(storageKey);
+        if (stored !== null) {
+          const parsed = parsePreferences(stored);
+          setPrefs(parsed);
+          writePreferenceCookie(parsed);
+        }
         setTemporary(false);
       } catch {
         setTemporary(true);
@@ -118,26 +55,23 @@ export function usePreferences() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-  function change(patch: Partial<Preferences>) {
-    const updated = { ...prefs, ...patch };
-    setPrefs(updated);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(updated));
-      setTemporary(false);
-    } catch {
-      setTemporary(true);
-    }
-  }
-  const [, accent, base, filter, lightAccent] = palettes[prefs.color];
-  const wallpaper = wallpapers[prefs.wall];
-  const style = {
-    "--accent": prefs.light ? lightAccent : accent,
-    "--base": prefs.light ? `color-mix(in srgb, ${accent} 12%, white)` : base,
-    "--custom": `url("${prefs.photo}")`,
-    "--filter": wallpaper.filter ?? filter,
-    "--picture": wallpaper.image,
-    "--density": `${prefs.opacity}%`,
-  } as CSSProperties;
+
+  const change = useCallback((patch: Partial<Preferences>) => {
+    setPrefs((current) => {
+      const updated = { ...current, ...patch };
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(updated));
+        writePreferenceCookie(updated);
+        window.dispatchEvent(new Event(preferencesChangedEvent));
+        setTemporary(false);
+      } catch {
+        setTemporary(true);
+      }
+      return updated;
+    });
+  }, []);
+
+  const style = getPreferenceStyle(prefs);
   return { prefs, style, temporary, change };
 }
 

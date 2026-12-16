@@ -1,41 +1,10 @@
-"use client";
+import { requirePortalSession } from "@/lib/portal-session";
+import type { Metadata } from "next";
+import { ProfileView } from "@/components/profile-view";
 
-import { LogOut } from "lucide-react";
-import Link from "next/link";
-import { authClient } from "@/lib/auth-client";
-import { usePortal } from "@/components/sidebar-wrapper";
-import { heading, row } from "@/components/portal-styles";
+export const metadata: Metadata = { title: "Mój profil" };
 
-export default function ProfilePage() {
-  const { user } = usePortal();
-
-  return (
-    <>
-      <h1 className={heading}>Mój profil</h1>
-      <h2>{user?.name || "Jan Kowalski"}</h2>
-      <small>{user?.email || "Informatyka · Grupa 2"}</small>
-      <Link className={row} href="/settings">
-        Ustawienia
-      </Link>
-      {user ? (
-        <button
-          className={row}
-          onClick={() =>
-            authClient.signOut({
-              fetchOptions: {
-                onSuccess: () => window.location.assign("/login"),
-              },
-            })
-          }
-        >
-          <LogOut />
-          Wyloguj się
-        </button>
-      ) : (
-        <Link className={row} href="/login">
-          Zaloguj się
-        </Link>
-      )}
-    </>
-  );
+export default async function ProfilePage() {
+  await requirePortalSession();
+  return <ProfileView />;
 }
