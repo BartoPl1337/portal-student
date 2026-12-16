@@ -1,57 +1,596 @@
 "use client";
 
-import { portal, panel, field, row, sectionHeader } from "./portal-styles";
-import { cn } from "@/lib/utils";
+import {
+  useConvexAuth,
+  useMutation,
+  usePaginatedQuery,
+  useQuery,
+} from "convex/react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
-  useRef,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
-import { usePathname } from "next/navigation";
-import Link from "next/link";
-import { X } from "lucide-react";
+import { toast } from "sonner";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { authClient } from "@/lib/auth-client";
+import { endDemoSession } from "@/lib/demo-mode";
+import {
+  formatRelativeDue,
+  localDateTimeToMs,
+  msToLocalDay,
+  msToLocalTime,
+  useLiveClock,
+} from "@/lib/date-time";
+import { defaultPreferences, type Preferences } from "@/lib/preferences";
+import { cn } from "@/lib/utils";
 import { AppSidebar, MoreMenu } from "./app-sidebar";
 import { DashboardHeader } from "./dashboard-header";
+import { PortalAlerts } from "./portal-alerts";
+import { PortalModal, type PortalModalState } from "./portal-modal";
 import {
-  dateLabel,
+  addDays,
+  initialDemoNotifications,
   navigation,
-  news,
   rooms,
-  today,
-  unreadMessages,
+  tasks as demoTaskSeed,
+  type Entry,
 } from "./portal-data";
 import { PreferencesPanel, usePreferences } from "./portal-preferences";
+import { PortalSearch } from "./portal-search";
+import { chip, panel, portal, primaryButton } from "./portal-styles";
+import { useDemoCalendarEvents } from "./use-calendar-events";
 
-import { useCalendarEvents } from "./use-calendar-events";
+export type PortalTask = {
+  id: string;
+  convexId?: Id<"userTasks">;
+  title: string;
+  courseLabel: string;
+  dueLabel: string;
+  isCompleted: boolean;
+  isUrgent: boolean;
+};
 
-type Modal = { title: string; body?: ReactNode };
-function usePortalState() {
-  const [done, setDone] = useState<string[]>([]);
-  const [readNotices, setReadNotices] = useState<string[]>([]);
-  const [day, setDay] = useState(today);
-  const [modal, open] = useState<Modal | null>(null);
+export type PortalCourseShortcut = {
+  id: string;
+  shortName: string;
+  iconKey: string;
+  href: string;
+};
+
+export type PortalProfile = {
+  userId: string;
+  name: string;
+  email: string;
+  role: "student" | "teacher" | "admin";
+  faculty: string;
+  group: string | null;
+  studyYear: number | null;
+  hasProfile: boolean;
+};
+
+export type PortalNotification = {
+  id: string;
+  convexId?: Id<"notifications">;
+  type: string;
+  content: string;
+  href: string;
+  isRead: boolean;
+};
+
+export type PortalAuthState =
+  | "loading"
+  | "unauthenticated"
+  | "sync_error"
+  | "missing_profile"
+  | "demo"
+  | "ready";
+
+type DemoTask = {
+  id: string;
+  title: string;
+  courseLabel: string;
+  dueDay?: string;
+  offsetDays?: number;
+  isCompleted: boolean;
+  isUrgent: boolean;
+};
+
+const initialDemoTasks: DemoTask[] = demoTaskSeed.map((task) => ({
+  id: task.id,
+  title: task.name,
+  courseLabel: task.course,
+  offsetDays: task.offsetDays,
+  isCompleted: false,
+  isUrgent: task.urgent,
+}));
+
+const demoProfile: PortalProfile = {
+  userId: "demo",
+  name: "Konto demo",
+  email: "",
+  role: "student",
+  faculty: "Wersja demonstracyjna",
+  group: null,
+  studyYear: null,
+  hasProfile: true,
+};
+
+// Wpisy demo nie mają identyfikatorów Convex: własne mają id, plan ma sourceId.
+function sameEntry(a: Entry, b: Entry) {
+  if (a === b) return true;
+  if (a.id || b.id) return a.id === b.id;
+  return (
+    a.sourceId !== undefined &&
+    a.sourceId === b.sourceId &&
+    a.day === b.day &&
+    a.start === b.start
+  );
+}
+
+const roleLabels = {
+  student: "Student",
+  teacher: "Prowadzący",
+  admin: "Administrator",
+} as const;
+
+function usePortalState(demoAllowed: boolean) {
+  const { today, clock } = useLiveClock();
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const { events, setEvents } = useCalendarEvents(session?.user.id);
-  const customize = () => open({ title: "Wygląd i nawigacja" });
-  const notice = ({ title, text, author }: (typeof news)[number]) =>
-    open({
-      title,
-      body: (
-        <>
-          <small>{author}</small>
-          <p>{text}</p>
-        </>
-      ),
+  const { isAuthenticated: convexAuthenticated, isLoading: convexAuthLoading } =
+    useConvexAuth();
+
+  const convexReady = Boolean(session?.user) && convexAuthenticated;
+
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const day = selectedDay ?? today;
+  const setDay = useCallback((next: string) => setSelectedDay(next), []);
+
+  const [modal, open] = useState<PortalModalState | null>(null);
+  const [readNotices, setReadNotices] = useState<string[]>([]);
+
+  const profileQuery = useQuery(api.profiles.me, convexReady ? {} : "skip");
+
+  const authState: PortalAuthState = useMemo(() => {
+    // Serwer dopuszcza demo tylko bez zweryfikowanej sesji i po jawnym wyborze.
+    if (demoAllowed && !session?.user) return "demo";
+    if (sessionPending) return "loading";
+    if (!session?.user) return "unauthenticated";
+    if (convexAuthLoading) return "loading";
+    if (!convexAuthenticated) return "sync_error";
+    if (profileQuery === undefined) return "loading";
+    if (profileQuery === null) return "sync_error";
+    if (!profileQuery.hasProfile || !profileQuery.role) {
+      return "missing_profile";
+    }
+    return "ready";
+  }, [
+    demoAllowed,
+    sessionPending,
+    session?.user,
+    convexAuthLoading,
+    convexAuthenticated,
+    profileQuery,
+  ]);
+
+  const isLive = authState === "ready";
+  const isDemo = authState === "demo";
+
+  const { events: demoEvents, setEvents: setDemoEvents } =
+    useDemoCalendarEvents(today);
+  const [demoTasks, setDemoTasks] = useState<DemoTask[]>(initialDemoTasks);
+  const [demoNotifications, setDemoNotifications] = useState(
+    initialDemoNotifications,
+  );
+
+  const calendarRangeWindow = useMemo(() => {
+    const fromDay = addDays(day, -45);
+    const toDay = addDays(day, 60);
+    return {
+      fromMs: localDateTimeToMs(fromDay, "00:00"),
+      toMs: localDateTimeToMs(toDay, "23:59"),
+    };
+  }, [day]);
+
+  const liveEventsQuery = useQuery(
+    api.calendar.listRange,
+    isLive ? calendarRangeWindow : "skip",
+  );
+  const {
+    results: liveTasksResults,
+    status: tasksStatus,
+    loadMore: loadMoreTasksPage,
+  } = usePaginatedQuery(api.tasks.listMine, isLive ? {} : "skip", {
+    initialNumItems: 50,
+  });
+  const liveCoursesQuery = useQuery(
+    api.courses.listMyCourses,
+    isLive ? {} : "skip",
+  );
+  const liveNotificationsQuery = useQuery(
+    api.notifications.listMine,
+    isLive ? { limit: 25 } : "skip",
+  );
+  const liveUnreadQuery = useQuery(
+    api.notifications.unreadCount,
+    isLive ? {} : "skip",
+  );
+
+  // Live Convex mutations
+  const createPersonalEventMutation = useMutation(
+    api.calendar.createPersonalEvent,
+  );
+  const updateEventMutation = useMutation(api.calendar.updateEvent);
+  const deleteEventMutation = useMutation(api.calendar.deleteEvent);
+  const linkEventsMutation = useMutation(api.calendar.linkEvents);
+
+  const createTaskMutation = useMutation(api.tasks.create);
+  const toggleTaskMutation = useMutation(api.tasks.toggleCompleted);
+  const removeTaskMutation = useMutation(api.tasks.remove);
+
+  const markNotificationReadMutation = useMutation(api.notifications.markRead);
+  const markAllNotificationsReadMutation = useMutation(
+    api.notifications.markAllRead,
+  );
+
+  const events: Entry[] = useMemo(() => {
+    if (isDemo) return demoEvents;
+    if (!liveEventsQuery) return [];
+    return liveEventsQuery.map((ev) => ({
+      convexId: ev._id,
+      id: ev.isPersonal ? ev._id : undefined,
+      sourceId: ev._id,
+      day: msToLocalDay(ev.startDate),
+      start: msToLocalTime(ev.startDate),
+      end: msToLocalTime(ev.endDate),
+      name: ev.title,
+      detail: [ev.courseShortName, ev.location, ev.description]
+        .filter(Boolean)
+        .slice(0, 2)
+        .join(" · "),
+      courseId: ev.courseId ?? undefined,
+      courseTone: ev.courseTone ?? undefined,
+      isPersonal: ev.isPersonal,
+      canEdit: ev.canEdit,
+      eventType: ev.type,
+      links: ev.linkedEventIds.map(String),
+    }));
+  }, [isDemo, demoEvents, liveEventsQuery]);
+
+  const portalTasks: PortalTask[] = useMemo(() => {
+    if (isDemo) {
+      return demoTasks
+        .map((item) => ({
+          item,
+          dueDay: item.dueDay ?? addDays(today, item.offsetDays ?? 0),
+        }))
+        .sort((a, b) => a.dueDay.localeCompare(b.dueDay))
+        .map(({ item, dueDay }) => ({
+          id: item.id,
+          title: item.title,
+          courseLabel: item.courseLabel,
+          dueLabel: formatRelativeDue(
+            localDateTimeToMs(dueDay, "23:59"),
+            today,
+          ),
+          isCompleted: item.isCompleted,
+          isUrgent: item.isUrgent,
+        }));
+    }
+    return liveTasksResults.map((item) => ({
+      id: item._id,
+      convexId: item._id,
+      title: item.title,
+      courseLabel: item.courseLabel,
+      dueLabel: formatRelativeDue(item.dueDate, today),
+      isCompleted: item.isCompleted,
+      isUrgent: item.isUrgent,
+    }));
+  }, [isDemo, demoTasks, today, liveTasksResults]);
+
+  const courseShortcuts: PortalCourseShortcut[] = useMemo(() => {
+    if (isDemo) {
+      return rooms.slice(0, 5).map((room, index) => ({
+        id: `demo-room-${index}`,
+        shortName: room.short,
+        iconKey: "iconKey" in room ? room.iconKey : "book",
+        href: `/courses?room=${index}`,
+      }));
+    }
+    if (!liveCoursesQuery) return [];
+    return liveCoursesQuery.courses.slice(0, 5).map((course) => ({
+      id: course._id,
+      shortName: course.shortName,
+      iconKey: course.icon,
+      href: `/courses?room=${course._id}`,
+    }));
+  }, [isDemo, liveCoursesQuery]);
+
+  const notifications: PortalNotification[] = useMemo(() => {
+    if (isDemo) return demoNotifications;
+    if (!liveNotificationsQuery) return [];
+    return liveNotificationsQuery.map((item) => ({
+      id: item._id,
+      convexId: item._id,
+      type: item.type,
+      content: item.content,
+      href: item.href,
+      isRead: item.isRead,
+    }));
+  }, [isDemo, demoNotifications, liveNotificationsQuery]);
+
+  const unreadMessageCount = isDemo
+    ? demoNotifications.filter(
+        (item) => !item.isRead && item.type === "new_message",
+      ).length
+    : (liveUnreadQuery?.messages ?? 0);
+  const unreadTotalCount = isDemo
+    ? demoNotifications.filter((item) => !item.isRead).length
+    : (liveUnreadQuery?.total ?? 0);
+
+  function assertLiveSession() {
+    if (!isLive) {
+      throw new Error("Brak aktywnej zsynchronizowanej sesji.");
+    }
+  }
+
+  async function createEvent(input: {
+    name: string;
+    day: string;
+    start: string;
+    end: string;
+    detail?: string;
+  }) {
+    if (isDemo) {
+      setDemoEvents((previous) => [
+        ...previous,
+        {
+          id: crypto.randomUUID(),
+          day: input.day,
+          start: input.start,
+          end: input.end,
+          name: input.name.trim(),
+          detail: input.detail?.trim() || "Własne wydarzenie",
+          isPersonal: true,
+          canEdit: true,
+        },
+      ]);
+      return;
+    }
+    assertLiveSession();
+    await createPersonalEventMutation({
+      title: input.name.trim(),
+      description: input.detail?.trim() || "Własne wydarzenie",
+      startDate: localDateTimeToMs(input.day, input.start),
+      endDate: localDateTimeToMs(input.day, input.end),
+      type: "other",
     });
+  }
+
+  async function updateEvent(
+    entry: Entry,
+    patch: { name?: string; day: string; start: string; end: string },
+  ) {
+    if (isDemo) {
+      setDemoEvents((previous) =>
+        previous.map((item) =>
+          sameEntry(item, entry)
+            ? {
+                ...item,
+                name: patch.name?.trim() || item.name,
+                day: patch.day,
+                start: patch.start,
+                end: patch.end,
+              }
+            : item,
+        ),
+      );
+      return;
+    }
+    assertLiveSession();
+    if (!entry.convexId) return;
+    if (entry.canEdit === false) {
+      toast.error("Nie masz uprawnień do edycji tego wydarzenia.");
+      return;
+    }
+    await updateEventMutation({
+      eventId: entry.convexId as Id<"calendarEvents">,
+      title: patch.name?.trim() || entry.name,
+      startDate: localDateTimeToMs(patch.day, patch.start),
+      endDate: localDateTimeToMs(patch.day, patch.end),
+    });
+  }
+
+  async function removeEvent(entry: Entry) {
+    if (isDemo) {
+      setDemoEvents((previous) =>
+        previous.filter((item) => !sameEntry(item, entry)),
+      );
+      return;
+    }
+    assertLiveSession();
+    if (!entry.convexId) return;
+    if (entry.canEdit === false) {
+      toast.error("Nie możesz usunąć wydarzenia prowadzącego.");
+      return;
+    }
+    await deleteEventMutation({
+      eventId: entry.convexId as Id<"calendarEvents">,
+    });
+  }
+
+  async function updateEventLinks(entry: Entry, links: string[]) {
+    if (isDemo) {
+      setDemoEvents((previous) =>
+        previous.map((item) =>
+          sameEntry(item, entry) ? { ...item, links } : item,
+        ),
+      );
+      return;
+    }
+    assertLiveSession();
+    if (!entry.convexId) return;
+    await linkEventsMutation({
+      eventId: entry.convexId as Id<"calendarEvents">,
+      linkedEventIds: links as Id<"calendarEvents">[],
+    });
+  }
+
+  async function toggleTask(task: PortalTask) {
+    if (isDemo) {
+      setDemoTasks((previous) =>
+        previous.map((item) =>
+          item.id === task.id
+            ? { ...item, isCompleted: !item.isCompleted }
+            : item,
+        ),
+      );
+      return;
+    }
+    assertLiveSession();
+    if (!task.convexId) return;
+    await toggleTaskMutation({ taskId: task.convexId });
+  }
+
+  async function createTask(input: {
+    title: string;
+    courseLabel?: string;
+    dueDay: string;
+    isUrgent?: boolean;
+  }) {
+    if (isDemo) {
+      setDemoTasks((previous) => [
+        ...previous,
+        {
+          id: crypto.randomUUID(),
+          title: input.title.trim(),
+          courseLabel: input.courseLabel?.trim() || "Osobiste",
+          dueDay: input.dueDay,
+          isCompleted: false,
+          isUrgent: Boolean(input.isUrgent),
+        },
+      ]);
+      return;
+    }
+    assertLiveSession();
+    const dueMs = localDateTimeToMs(input.dueDay, "23:59");
+    await createTaskMutation({
+      title: input.title.trim(),
+      courseLabel: input.courseLabel?.trim() || undefined,
+      dueDate: dueMs,
+      isUrgent: Boolean(input.isUrgent),
+    });
+  }
+
+  async function removeTask(task: PortalTask) {
+    if (isDemo) {
+      setDemoTasks((previous) =>
+        previous.filter((item) => item.id !== task.id),
+      );
+      return;
+    }
+    assertLiveSession();
+    if (!task.convexId) return;
+    await removeTaskMutation({ taskId: task.convexId });
+  }
+
+  async function markNotificationRead(item: PortalNotification) {
+    if (isDemo) {
+      setDemoNotifications((previous) =>
+        previous.map((notice) =>
+          notice.id === item.id ? { ...notice, isRead: true } : notice,
+        ),
+      );
+      return;
+    }
+    assertLiveSession();
+    if (item.isRead) return;
+    if (!item.convexId) return;
+    await markNotificationReadMutation({ notificationId: item.convexId });
+  }
+
+  async function markAllNotificationsRead() {
+    if (isDemo) {
+      setDemoNotifications((previous) =>
+        previous.map((notice) => ({ ...notice, isRead: true })),
+      );
+      return;
+    }
+    assertLiveSession();
+    await markAllNotificationsReadMutation({});
+  }
+
+  const customize = useCallback(
+    () => open({ title: "Wygląd i nawigacja" }),
+    [],
+  );
+  const notice = useCallback(
+    ({
+      title,
+      text,
+      author,
+    }: {
+      title: string;
+      text: string;
+      author: string;
+    }) =>
+      open({
+        title,
+        body: (
+          <>
+            <small>{author}</small>
+            <p>{text}</p>
+          </>
+        ),
+      }),
+    [],
+  );
+
+  const profile: PortalProfile | null = isDemo
+    ? demoProfile
+    : profileQuery && profileQuery.hasProfile && profileQuery.role
+      ? {
+          userId: profileQuery.userId,
+          name: profileQuery.name,
+          email: profileQuery.email,
+          role: profileQuery.role,
+          faculty: profileQuery.faculty ?? "",
+          group: profileQuery.group,
+          studyYear: profileQuery.studyYear,
+          hasProfile: true,
+        }
+      : null;
+
   return {
+    today,
+    clock,
+    authState,
+    isLive,
+    isDemo,
+    profile,
     events,
-    setEvents,
-    done,
-    setDone,
+    createEvent,
+    updateEvent,
+    removeEvent,
+    updateEventLinks,
+    tasks: portalTasks,
+    canLoadMoreTasks: tasksStatus === "CanLoadMore",
+    loadMoreTasks: () => loadMoreTasksPage(50),
+    toggleTask,
+    createTask,
+    removeTask,
+    courseShortcuts,
+    notifications,
+    unreadMessageCount,
+    unreadTotalCount,
+    markNotificationRead,
+    markAllNotificationsRead,
     readNotices,
     setReadNotices,
     day,
@@ -60,10 +599,11 @@ function usePortalState() {
     open,
     customize,
     notice,
-    sessionPending,
+    sessionPending: authState === "loading",
     user: session?.user,
   };
 }
+
 const Portal = createContext<ReturnType<typeof usePortalState> | null>(null);
 export function usePortal() {
   const state = useContext(Portal);
@@ -71,148 +611,53 @@ export function usePortal() {
   return state;
 }
 
-function SearchResults() {
-  const { events, setDay } = usePortal();
-  const [query, setQuery] = useState("");
-  const items: { label: string; href: string; day?: string }[] = [
-    ...navigation,
-    ...rooms.flatMap((room, index) =>
-      [room.name, ...room.files.map((file) => file.name)].map((label) => ({
-        label,
-        href: `/courses?room=${index}`,
-      })),
-    ),
-    ...news.map(({ title: label }, index) => ({
-      label,
-      href: `/announcements#news-${index}`,
-    })),
-    ...events.map((entry) => ({
-      label: `${entry.name} · ${dateLabel(entry.day)}, ${entry.start}`,
-      href: "/calendar",
-      day: entry.day,
-    })),
-  ];
-  const term = query.trim().toLowerCase();
-  const matches = items.filter((item) =>
-    item.label.toLowerCase().includes(term),
-  );
-  return (
-    <>
-      <input
-        className={field}
-        autoFocus
-        aria-label="Szukaj"
-        placeholder="Przedmiot, plik, wydarzenie…"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      {matches.map((item, index) => (
-        <Link
-          className={row}
-          key={index}
-          href={item.href}
-          onClick={() => {
-            if (item.day !== undefined) setDay(item.day);
-          }}
-        >
-          {item.label}
-        </Link>
-      ))}
-      {!matches.length && <p>Brak wyników.</p>}
-    </>
-  );
-}
-
-function Dialog({
-  modal,
-  close,
+export default function SidebarWrapper({
   children,
+  initialPreferences = defaultPreferences,
+  demo = false,
 }: {
-  modal: Modal;
-  close: () => void;
   children: ReactNode;
+  initialPreferences?: Preferences;
+  demo?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby="caption"
-      className={cn(
-        "fixed inset-0 z-5 m-auto overflow-auto rounded-[23px] border border-edge bg-solid/94 text-ink shadow-[0_28px_90px_#0005,inset_0_1px_2px_#ffffff42] backdrop-filter-(--glass) [scrollbar-width:thin] motion-safe:open:animate-portal motion-safe:open:[animation-duration:180ms] [&_p]:mt-3.5 [&_p]:mb-[18px] [&_p]:wrap-anywhere [&_p]:whitespace-pre-line",
-        modal.body
-          ? "max-h-[90%] w-[min(450px,94%)] p-6 backdrop:bg-[#01071942] backdrop:backdrop-blur-[4px]"
-          : "mr-[3%] max-h-[95%] w-[min(392px,94%)] p-[22px] backdrop:bg-[#0000000a] mobile:m-auto mobile:max-h-[94%] mobile:p-[17px]",
-      )}
-      onCancel={close}
-      onClick={(event) => {
-        if ((event.target as Element).closest("a")) close();
-        if (event.target !== event.currentTarget) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        if (
-          event.clientX < rect.left ||
-          event.clientX > rect.right ||
-          event.clientY < rect.top ||
-          event.clientY > rect.bottom
-        )
-          close();
-      }}
-    >
-      <div className={cn(sectionHeader, modal.body ? "mb-[18px]" : "mb-1.5")}>
-        <h2 className="min-w-0 wrap-anywhere" id="caption">
-          {modal.title}
-        </h2>
-        <button
-          className="rounded-full p-[7px] text-[13px] text-accent [&_svg]:size-4"
-          aria-label="Zamknij"
-          onClick={close}
-        >
-          <X />
-        </button>
-      </div>
-      {children}
-    </dialog>
-  );
-}
-
-export default function SidebarWrapper({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const state = usePortalState();
-  const { open, modal, customize, notice, user } = state;
-  const preferences = usePreferences();
+  const router = useRouter();
+  const state = usePortalState(demo);
+  const { open, modal, customize, user, profile, authState } = state;
+  const preferences = usePreferences(initialPreferences);
   const { prefs, style, change } = preferences;
-  const toggle = () => change({ wide: !prefs.wide });
-  const close = () => open(null);
-  const search = () =>
-    open({
-      title: "Szukaj w portalu",
-      body: <SearchResults />,
-    });
-  const alerts = () =>
-    open({
-      title: "Powiadomienia",
-      body: (
-        <>
-          <Link className={row} href="/messages">
-            Nieprzeczytane wiadomości: {unreadMessages}
-          </Link>
-          <Link href="/courses?room=0" className={row}>
-            Algorytmy · 2 nowe pliki
-          </Link>
-          <button className={row} onClick={() => notice(news[0])}>
-            {news[0].title}
-          </button>
-        </>
-      ),
-    });
+  const [studioEl, setStudioEl] = useState<HTMLDivElement | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const toggle = useCallback(
+    () => change({ wide: !prefs.wide }),
+    [change, prefs.wide],
+  );
+  const close = useCallback(() => open(null), [open]);
+  const search = useCallback(
+    () =>
+      open({
+        title: "Szukaj w portalu",
+        body: <PortalSearch />,
+      }),
+    [open],
+  );
+  const alerts = useCallback(
+    () =>
+      open({
+        title: "Powiadomienia",
+        body: <PortalAlerts />,
+      }),
+    [open],
+  );
+
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (
         modal ||
         !(event.ctrlKey || event.metaKey) ||
-        (event.target as Element).matches("input,select,textarea")
+        (event.target instanceof Element &&
+          event.target.matches("input,select,textarea"))
       )
         return;
       if (event.key.toLowerCase() === "k") {
@@ -226,11 +671,99 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  });
+  }, [modal, search, toggle]);
+
+  useEffect(() => {
+    if (authState === "unauthenticated") {
+      window.location.replace("/login");
+    }
+  }, [authState]);
+
+  async function handleEmergencySignOut() {
+    setSigningOut(true);
+    try {
+      await authClient.signOut();
+    } finally {
+      window.location.replace("/login");
+    }
+  }
+
+  if (!(authState === "ready" || authState === "demo") || !profile) {
+    return (
+      <main
+        id="studio"
+        className={cn(portal, "grid min-h-dvh place-items-center px-4")}
+        style={style}
+        data-light={prefs.light}
+        data-wall={prefs.wall}
+      >
+        <section
+          className={cn(panel, "max-w-md p-6 text-center")}
+          role="status"
+        >
+          {authState === "loading" || authState === "unauthenticated" ? (
+            "Sprawdzanie sesji…"
+          ) : authState === "missing_profile" ? (
+            <>
+              <h1 className="text-lg font-semibold">Brak profilu konta</h1>
+              <p className="mt-2 text-sm text-dim">
+                Twoje konto nie ma jeszcze skonfigurowanego profilu w portalu.
+                Skontaktuj się z administratorem uczelni.
+              </p>
+              <div className="mt-4 flex justify-center gap-2">
+                <button
+                  className={primaryButton}
+                  disabled={signingOut}
+                  onClick={() => void handleEmergencySignOut()}
+                >
+                  {signingOut ? "Wylogowywanie…" : "Wyloguj się"}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1 className="text-lg font-semibold">
+                Błąd synchronizacji sesji
+              </h1>
+              <p className="mt-2 text-sm text-dim">
+                Nie udało się potwierdzić połączenia z bazą danych portalu.
+                Zmiany nie będą zapisywane do czasu odzyskania sesji.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button
+                  className={primaryButton}
+                  onClick={() => window.location.reload()}
+                >
+                  Spróbuj ponownie
+                </button>
+                <button
+                  className={chip}
+                  disabled={signingOut}
+                  onClick={() => void handleEmergencySignOut()}
+                >
+                  {signingOut ? "Wylogowywanie…" : "Wyloguj się"}
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      </main>
+    );
+  }
+
+  const displayName = profile.name || user?.name || "Użytkownik";
+  const subtitle =
+    [profile.faculty.replace(/^Wydział\s+/, ""), profile.group]
+      .filter(Boolean)
+      .join(" · ") || roleLabels[profile.role];
+
+  const isCalendar = path === "/calendar";
+
   return (
     <Portal.Provider value={state}>
       <div
         id="studio"
+        ref={setStudioEl}
         lang="pl"
         className={cn(portal, "h-dvh")}
         data-wide={prefs.wide}
@@ -242,7 +775,8 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
           <AppSidebar
             wide={prefs.wide}
             toggle={toggle}
-            name={user?.name || "Jan Kowalski"}
+            name={displayName}
+            subtitle={subtitle}
             more={() =>
               open({
                 title: "Więcej",
@@ -255,12 +789,11 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
               panel,
               "h-full flex-1 [scrollbar-color:var(--rule)_transparent] [scrollbar-gutter:stable] mobile:w-full",
             )}
-            key={path}
           >
             <div
               className={cn(
-                "mx-auto max-w-[1210px] px-[clamp(26px,3.4vw,60px)] pb-[26px] motion-safe:animate-portal compact:px-7 compact:pb-[15px] short:pb-[15px] mobile:px-[17px] mobile:pb-[18px]",
-                path === "/calendar" &&
+                "mx-auto max-w-[1210px] px-[clamp(26px,3.4vw,60px)] pb-[26px] compact:px-7 compact:pb-[15px] short:pb-[15px] mobile:px-[17px] mobile:pb-[18px]",
+                isCalendar &&
                   "min-[850px]:flex min-[850px]:h-full min-[850px]:flex-col min-[850px]:pb-4 min-[850px]:[&>header]:mb-3 min-[850px]:[&>header]:h-14 min-[850px]:[&>header]:shrink-0",
               )}
             >
@@ -270,19 +803,48 @@ export default function SidebarWrapper({ children }: { children: ReactNode }) {
                 }
                 search={search}
                 alerts={alerts}
+                alertCount={state.unreadTotalCount}
                 light={prefs.light}
                 toggleTheme={() => change({ light: !prefs.light })}
                 customize={customize}
               />
-              {children}
+              {authState === "demo" && (
+                <div
+                  role="note"
+                  className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-[18px] border border-edge bg-active px-4 py-2.5 text-[13px]"
+                >
+                  <span>
+                    <b className="font-[650] text-accent">Tryb demo.</b> Dane
+                    przykładowe, zmiany zostają tylko w tej przeglądarce.
+                  </span>
+                  <button
+                    className={cn(chip, "px-3 py-1.5 text-xs")}
+                    onClick={() => {
+                      endDemoSession();
+                      router.replace("/login");
+                      router.refresh();
+                    }}
+                  >
+                    Zaloguj się
+                  </button>
+                </div>
+              )}
+              <div
+                key={path}
+                className={cn(
+                  "motion-safe:animate-portal",
+                  isCalendar &&
+                    "min-[850px]:flex min-[850px]:min-h-0 min-[850px]:flex-1 min-[850px]:flex-col",
+                )}
+              >
+                {children}
+              </div>
             </div>
           </main>
         </div>
-        {modal && (
-          <Dialog key={modal.title} modal={modal} close={close}>
-            {modal.body ?? <PreferencesPanel {...preferences} close={close} />}
-          </Dialog>
-        )}
+        <PortalModal modal={modal} close={close} container={studioEl}>
+          {modal?.body ?? <PreferencesPanel {...preferences} close={close} />}
+        </PortalModal>
       </div>
     </Portal.Provider>
   );

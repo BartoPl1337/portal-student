@@ -1,4 +1,5 @@
 import { glass, row } from "./portal-styles";
+import { getInitials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 import {
   Ellipsis,
@@ -8,7 +9,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { navigation, rooms } from "./portal-data";
+import { CourseIcon } from "./course-icon";
+import { navigation } from "./portal-data";
+import { usePortal } from "./sidebar-wrapper";
 
 const tooltip =
   "after:pointer-events-none after:absolute after:top-1/2 after:left-[calc(100%+17px)] after:z-6 after:hidden after:-translate-y-1/2 after:rounded-xl after:border after:border-edge after:bg-solid after:px-3 after:py-[7px] after:text-[13px] after:font-medium after:whitespace-nowrap after:text-ink after:shadow-[0_6px_25px_#0004] after:content-[attr(data-tip)] hover:after:block focus-visible:after:block";
@@ -29,6 +32,7 @@ const moreLinks = navigation.filter((item) => !item.dock);
 
 function NavigationLinks({ mode }: { mode: "dock" | "compact" | "expanded" }) {
   const path = usePathname();
+  const { unreadMessageCount } = usePortal();
   const mobile = mode === "dock";
   const links = mobile ? dockLinks : railLinks;
   const linkStyle = mobile
@@ -44,45 +48,49 @@ function NavigationLinks({ mode }: { mode: "dock" | "compact" | "expanded" }) {
     compact: "top-[3px] right-px",
     expanded: "top-[calc(50%-9px)] right-[15px]",
   }[mode];
-  return links.map(({ label, href, icon: Icon, count }) => (
-    <Link
-      key={href}
-      href={href}
-      aria-label={count ? `${label}, nieprzeczytane: ${count}` : label}
-      className={linkStyle}
-      data-tip={label}
-      aria-current={path === href ? "page" : undefined}
-    >
-      <Icon />
-      <span className={mobile ? undefined : railLabel}>{label}</span>
-      {count && (
-        <span
-          className={cn(
-            "absolute min-w-[18px] rounded-full bg-accent text-center text-[11px] leading-[18px] font-[650] text-on-accent transition-[top,right] duration-250",
-            badgePosition,
-          )}
-        >
-          {count}
-        </span>
-      )}
-    </Link>
-  ));
+  return links.map(({ label, href, icon: Icon, isMessages }) => {
+    const count = isMessages ? unreadMessageCount : 0;
+    return (
+      <Link
+        key={href}
+        href={href}
+        aria-label={count ? `${label}, nieprzeczytane: ${count}` : label}
+        className={linkStyle}
+        data-tip={label}
+        aria-current={path === href ? "page" : undefined}
+      >
+        <Icon />
+        <span className={mobile ? undefined : railLabel}>{label}</span>
+        {count > 0 && (
+          <span
+            className={cn(
+              "absolute min-w-[18px] rounded-full bg-accent text-center text-[11px] leading-[18px] font-[650] text-on-accent transition-[top,right] duration-250",
+              badgePosition,
+            )}
+          >
+            {count}
+          </span>
+        )}
+      </Link>
+    );
+  });
 }
 
 export function Shortcuts({ sidebar = false }: { sidebar?: boolean }) {
-  return rooms.slice(0, 3).map(({ short, icon: Icon }, index) => (
+  const { courseShortcuts } = usePortal();
+  return courseShortcuts.slice(0, 3).map((course) => (
     <Link
       className={cn(
         "px-3 py-2 text-[14px] [&_svg]:w-[17px] [&_svg]:text-accent",
         sidebar
-          ? "w-full rounded-xl font-[520] whitespace-nowrap py-[clamp(4px,4dvh-24px,8px)]"
+          ? "w-full rounded-xl py-[clamp(4px,4dvh-24px,8px)] font-[520] whitespace-nowrap"
           : "rounded-[18px] bg-hover hover:bg-active",
       )}
-      key={short}
-      href={`/courses?room=${index}`}
+      key={course.id}
+      href={course.href}
     >
-      <Icon />
-      {short}
+      <CourseIcon name={course.iconKey} />
+      {course.shortName}
     </Link>
   ));
 }
@@ -109,20 +117,17 @@ export function AppSidebar({
   toggle,
   more,
   name,
+  subtitle = "Informatyka · Grupa 2",
 }: {
   wide: boolean;
   toggle: () => void;
   more: () => void;
   name: string;
+  subtitle?: string;
 }) {
   const path = usePathname();
   const label = wide ? "Zwiń menu" : "Rozwiń menu";
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
+  const initials = getInitials(name);
   return (
     <>
       <aside
@@ -168,7 +173,9 @@ export function AppSidebar({
         <div
           className={cn(
             "grid flex-none [transition:grid-template-rows_.33s,opacity_.18s,margin_.28s]",
-            wide ? "mt-1 grid-rows-[1fr]" : "-mt-3 grid-rows-[0fr] opacity-0",
+            wide
+              ? "mt-1 grid-rows-[1fr]"
+              : "-mt-3 grid-rows-[0fr] opacity-0",
           )}
           inert={!wide}
         >
@@ -194,7 +201,7 @@ export function AppSidebar({
           </span>
           <span className={cn(railLabel, "text-ellipsis")}>
             {name}
-            <small className="mt-0 text-[12px]">Informatyka · Grupa 2</small>
+            <small className="mt-0 truncate text-[12px]">{subtitle}</small>
           </span>
         </Link>
       </aside>

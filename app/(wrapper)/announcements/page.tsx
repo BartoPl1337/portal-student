@@ -1,13 +1,10 @@
-import { Notices } from "@/components/notices";
-import { heading, newsSpacing } from "@/components/portal-styles";
+import { requirePortalSession } from "@/lib/portal-session";
+import type { Metadata } from "next";
+import { AnnouncementsView } from "@/components/announcements-view";
 
-export default function AnnouncementsPage() {
-  return (
-    <>
-      <h1 className={heading}>Ogłoszenia</h1>
-      <div className={newsSpacing}>
-        <Notices />
-      </div>
-    </>
-  );
+export const metadata: Metadata = { title: "Ogłoszenia" };
+
+export default async function AnnouncementsPage() {
+  await requirePortalSession();
+  return <AnnouncementsView />;
 }

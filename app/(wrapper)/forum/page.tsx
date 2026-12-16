@@ -1,11 +1,17 @@
-import { UnavailableModule } from "@/components/unavailable-module";
-import { heading } from "@/components/portal-styles";
+import { requirePortalSession } from "@/lib/portal-session";
+import type { Metadata } from "next";
+import { ForumView } from "@/components/forum-view";
 
-export default function ForumPage() {
+export const metadata: Metadata = { title: "Forum" };
+
+export default async function ForumPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ thread?: string | string[] }>;
+}) {
+  await requirePortalSession();
+  const { thread } = await searchParams;
   return (
-    <>
-      <h1 className={heading}>Forum</h1>
-      <UnavailableModule />
-    </>
+    <ForumView initialThread={typeof thread === "string" ? thread : undefined} />
   );
 }

@@ -1,19 +1,10 @@
-"use client";
+import { requirePortalSession } from "@/lib/portal-session";
+import type { Metadata } from "next";
+import { SettingsView } from "@/components/settings-view";
 
-import { SlidersHorizontal } from "lucide-react";
-import { usePortal } from "@/components/sidebar-wrapper";
-import { heading, row } from "@/components/portal-styles";
+export const metadata: Metadata = { title: "Ustawienia" };
 
-export default function SettingsPage() {
-  const { customize } = usePortal();
-
-  return (
-    <>
-      <h1 className={heading}>Ustawienia</h1>
-      <button className={row} onClick={customize}>
-        <SlidersHorizontal />
-        Wygląd i nawigacja
-      </button>
-    </>
-  );
+export default async function SettingsPage() {
+  await requirePortalSession();
+  return <SettingsView />;
 }

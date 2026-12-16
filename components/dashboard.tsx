@@ -1,17 +1,6 @@
 "use client";
 
 import {
-  row,
-  chip,
-  primaryButton,
-  sectionHeader,
-  heading,
-  newsSpacing,
-} from "./portal-styles";
-import { cn } from "@/lib/utils";
-import Link from "next/link";
-import { EventForm } from "./event-form";
-import {
   ArrowUpRight,
   Check,
   Circle,
@@ -19,30 +8,47 @@ import {
   Clock3,
   Plus,
 } from "lucide-react";
-import { Notices } from "./notices";
+import Link from "next/link";
+import { useState } from "react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { Shortcuts } from "./app-sidebar";
+import { EventForm } from "./event-form";
+import { Notices } from "./notices";
+import { dateLabel, minutes, rooms, type Entry } from "./portal-data";
 import {
-  dateLabel,
-  rooms,
-  tasks,
-  today,
-  clock,
-  minutes,
-  type Entry,
-} from "./portal-data";
+  chip,
+  field,
+  heading,
+  newsSpacing,
+  primaryButton,
+  row,
+  sectionHeader,
+} from "./portal-styles";
 import { usePortal } from "./sidebar-wrapper";
 
 const sectionLink =
   "rounded-[9px] p-[7px] text-[13px] text-accent mobile:text-[12px] [&_svg]:size-4";
 
 function EventDetails({ entry }: { entry: Entry }) {
-  const { open, setEvents, setDay } = usePortal();
-  const { day, start, end, detail, room, id } = entry;
+  const { open, removeEvent, setDay } = usePortal();
+  const { day, start, end, detail, room, courseId, isPersonal, canEdit } =
+    entry;
 
-  function remove() {
-    setEvents((previous) => previous.filter((item) => item.id !== id));
-    open(null);
+  async function remove() {
+    try {
+      await removeEvent(entry);
+      open(null);
+    } catch {
+      toast.error("Nie udało się usunąć wydarzenia.");
+    }
   }
+
+  const roomHref = courseId
+    ? `/courses?room=${courseId}`
+    : room !== undefined
+      ? `/courses?room=${room}`
+      : null;
 
   return (
     <>
@@ -51,41 +57,133 @@ function EventDetails({ entry }: { entry: Entry }) {
         <br />
         {detail}
       </p>
-      {id ? (
-        <button className={chip} onClick={remove}>
-          Usuń własne wydarzenie
-        </button>
-      ) : room !== undefined ? (
-        <Link className={primaryButton} href={`/courses?room=${room}`}>
-          Otwórz pokój
-        </Link>
-      ) : (
-        <Link
-          className={primaryButton}
-          href="/calendar"
-          onClick={() => setDay(day)}
-        >
-          Otwórz kalendarz
-        </Link>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {(isPersonal || canEdit) && (
+          <button className={chip} onClick={() => void remove()}>
+            Usuń wydarzenie
+          </button>
+        )}
+        {roomHref ? (
+          <Link className={primaryButton} href={roomHref}>
+            Otwórz pokój
+          </Link>
+        ) : (
+          <Link
+            className={primaryButton}
+            href="/calendar"
+            onClick={() => setDay(day)}
+          >
+            Otwórz kalendarz
+          </Link>
+        )}
+      </div>
     </>
   );
 }
 
+function AddTaskForm({ defaultDay }: { defaultDay: string }) {
+  const { createTask, open } = usePortal();
+  const [title, setTitle] = useState("");
+  const [courseLabel, setCourseLabel] = useState("");
+  const [dueDay, setDueDay] = useState(defaultDay);
+  const [isUrgent, setIsUrgent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!title.trim()) {
+      toast.error("Podaj nazwę terminu.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await createTask({ title, courseLabel, dueDay, isUrgent });
+      open(null);
+    } catch {
+      toast.error("Nie udało się dodać terminu.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(e) => void onSubmit(e)}>
+      <label className="text-sm">
+        Nazwa
+        <input
+          autoFocus
+          required
+          maxLength={100}
+          className={cn(field, "mt-1")}
+          placeholder="Np. Kolokwium z baz danych"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </label>
+      <label className="text-sm">
+        Przedmiot (opcjonalnie)
+        <input
+          maxLength={60}
+          className={cn(field, "mt-1")}
+          placeholder="Np. Algorytmy"
+          value={courseLabel}
+          onChange={(e) => setCourseLabel(e.target.value)}
+        />
+      </label>
+      <label className="text-sm">
+        Termin
+        <input
+          type="date"
+          required
+          className={cn(field, "mt-1")}
+          value={dueDay}
+          onChange={(e) => setDueDay(e.target.value)}
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={isUrgent}
+          onChange={(e) => setIsUrgent(e.target.checked)}
+        />
+        Oznacz jako pilne
+      </label>
+      <small>Termin zapisze się na Twoim koncie.</small>
+      <button type="submit" disabled={busy} className={primaryButton}>
+        {busy ? "Dodawanie…" : "Dodaj termin"}
+      </button>
+    </form>
+  );
+}
+
 function Agenda({ entries }: { entries: Entry[] }) {
-  const { open } = usePortal();
+  const { open, today, clock } = usePortal();
+  const ongoing = entries.find(
+    (entry) => entry.day === today && entry.start <= clock && entry.end > clock,
+  );
   const next = entries.find(
-    (entry) => entry.day === today && entry.start >= clock,
+    (entry) => entry.day === today && entry.start > clock,
   );
   if (!entries.length)
     return <p className="py-6 text-dim">Brak wydarzeń na ten dzień.</p>;
   return entries.map((entry, index) => {
-    const { day, start, end, name, detail, room, id } = entry;
+    const { day, start, end, name, detail, room, courseTone, id, convexId } =
+      entry;
     const past = day < today || (day === today && end <= clock);
-    const upcoming = entry === next;
+    const activeNow = entry === ongoing;
+    const upcoming = !ongoing && entry === next;
+    const highlighted = activeNow || upcoming;
+    const tone =
+      courseTone ?? (room === undefined ? "#e4a462" : rooms[room].tone);
+    const deltaMinutes = minutes(start) - minutes(clock);
+    const countdown =
+      deltaMinutes >= 60
+        ? `Za ${Math.floor(deltaMinutes / 60)} h ${deltaMinutes % 60 ? `${deltaMinutes % 60} min` : ""}`.trim()
+        : `Za ${deltaMinutes} min`;
+
     return (
       <button
-        key={id ?? index}
+        key={convexId ?? id ?? index}
         onClick={() =>
           open({ title: name, body: <EventDetails entry={entry} /> })
         }
@@ -93,7 +191,7 @@ function Agenda({ entries }: { entries: Entry[] }) {
           row,
           "min-h-[77px] gap-[15px] compact:min-h-[70px] compact:gap-[9px] short:min-h-[66px] mobile:text-[14px]",
           past && "opacity-[0.68]",
-          upcoming &&
+          highlighted &&
             "-mx-[9px] my-1.5 w-[calc(100%+18px)] rounded-[17px] border border-accent/26 bg-[linear-gradient(95deg,var(--active),#ffffff0d)] py-3.5 pr-3 pl-[13px] shadow-[inset_0_1px_0_#ffffff47] last:border hover:rounded-[17px] hover:bg-transparent hover:shadow-[0_0_0_1px_var(--accent)]",
         )}
       >
@@ -104,20 +202,24 @@ function Agenda({ entries }: { entries: Entry[] }) {
         <span
           className={cn(
             "min-w-0 flex-1 border-l-[3px] pl-3.5 compact:pl-[9px] mobile:pl-[7px]",
-            upcoming ? "border-accent" : "border-(--tone)",
+            highlighted ? "border-accent" : "border-(--tone)",
           )}
           style={
             {
-              "--tone": room === undefined ? "#e4a462" : rooms[room].tone,
+              "--tone": tone,
             } as React.CSSProperties
           }
         >
           <b>{name}</b>
           <small>{detail}</small>
         </span>
-        {upcoming ? (
+        {activeNow ? (
+          <strong className="rounded-2xl bg-active px-2.5 py-[5px] text-[13px] font-semibold whitespace-nowrap text-accent compact:px-1.5 compact:py-1 compact:text-[12px]">
+            Trwa teraz
+          </strong>
+        ) : upcoming ? (
           <strong className="rounded-2xl bg-active px-2.5 py-[5px] text-[13px] font-semibold whitespace-nowrap text-accent compact:px-1.5 compact:py-1 compact:text-[12px] mobile:w-10 mobile:bg-transparent mobile:p-0 mobile:text-[11px] mobile:whitespace-normal">
-            Za {minutes(start) - minutes(clock)} min
+            {countdown}
           </strong>
         ) : past ? (
           <Check />
@@ -128,29 +230,47 @@ function Agenda({ entries }: { entries: Entry[] }) {
 }
 
 function Deadlines() {
-  const { done, setDone } = usePortal();
+  const { tasks, canLoadMoreTasks, loadMoreTasks, toggleTask, open, today } =
+    usePortal();
+  const completedCount = tasks.filter((task) => task.isCompleted).length;
+
   return (
     <div>
       <div className={sectionHeader}>
         <h2>Terminy</h2>
-        <small aria-live="polite">
-          {done.length} z {tasks.length} ukończone
-        </small>
+        <div className="flex items-center gap-2">
+          <small aria-live="polite">
+            {completedCount} z {tasks.length} ukończone
+          </small>
+          <button
+            className={sectionLink}
+            aria-label="Dodaj termin"
+            onClick={() =>
+              open({
+                title: "Nowy termin",
+                body: <AddTaskForm defaultDay={today} />,
+              })
+            }
+          >
+            <Plus />
+          </button>
+        </div>
       </div>
-      {tasks.map(({ name, course, date, urgent }) => {
-        const checked = done.includes(name);
+      {!tasks.length && (
+        <p className="py-3 text-sm text-dim">Brak zaplanowanych terminów.</p>
+      )}
+      {tasks.map((task) => {
+        const checked = task.isCompleted;
         return (
           <button
-            key={name}
+            key={task.id}
             aria-pressed={checked}
             className={cn(row, checked && "opacity-82 [&_svg]:text-accent")}
-            onClick={() =>
-              setDone(
-                checked
-                  ? done.filter((item) => item !== name)
-                  : [...done, name],
-              )
-            }
+            onClick={() => {
+              void toggleTask(task).catch(() =>
+                toast.error("Nie udało się zaktualizować terminu."),
+              );
+            }}
           >
             {checked ? <CircleCheck /> : <Circle />}
             <span
@@ -159,21 +279,31 @@ function Deadlines() {
                 checked && "line-through opacity-60",
               )}
             >
-              <b>{name}</b>
-              <small>{course}</small>
+              <b>{task.title}</b>
+              <small>{task.courseLabel}</small>
             </span>
             <span
               className={
-                urgent
+                task.isUrgent
                   ? "text-[13px] font-semibold whitespace-nowrap text-urgent"
-                  : ""
+                  : "text-[13px] whitespace-nowrap text-dim"
               }
             >
-              {date}
+              {task.dueLabel}
             </span>
           </button>
         );
       })}
+      {canLoadMoreTasks && (
+        <div className="mt-2 flex justify-center">
+          <button
+            className={cn(chip, "px-3 py-1.5 text-xs")}
+            onClick={loadMoreTasks}
+          >
+            Załaduj więcej terminów
+          </button>
+        </div>
+      )}
       <div className={newsSpacing}>
         <div className={sectionHeader}>
           <h2>Ogłoszenia</h2>
@@ -182,25 +312,26 @@ function Deadlines() {
             <ArrowUpRight />
           </Link>
         </div>
-        <Notices />
+        <Notices limit={3} />
       </div>
     </div>
   );
 }
 
 export default function Dashboard() {
-  const { events, setDay, open } = usePortal();
+  const { events, setDay, open, today, clock } = usePortal();
 
   const entries = events
     .filter((entry) => entry.day === today)
     .sort((first, second) => first.start.localeCompare(second.start));
+
   return (
     <>
       <div className={cn(heading, "flex items-center gap-2.5")}>
         <div className="min-w-0 flex-1">
           <h1>{dateLabel(today)}</h1>
 
-          <div className="mt-2 flex items-center gap-2 text-[14px] text-dim compact:text-[13px] mobile:text-[12px]">
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[14px] text-dim compact:text-[13px] mobile:text-[12px]">
             <Clock3 className="w-4 mobile:hidden" />
             {clock}
             <span className="size-[3px] rounded-full bg-current" />

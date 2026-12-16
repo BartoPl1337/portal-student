@@ -16,21 +16,26 @@ function HeaderAction({
   label,
   icon: Icon,
   onClick,
+  badge,
 }: {
   label: string;
   icon: LucideIcon;
   onClick: () => void;
+  badge?: number;
 }) {
   return (
     <Button
       variant="ghost"
       size="icon"
-      className="size-[37px] rounded-full hover:bg-hover hover:text-ink mobile:size-[33px] [&_svg]:size-[19px]"
-      aria-label={label}
+      className="relative size-[37px] rounded-full hover:bg-hover hover:text-ink mobile:size-[33px] [&_svg]:size-[19px]"
+      aria-label={badge ? `${label}, nieprzeczytane: ${badge}` : label}
       title={label}
       onClick={onClick}
     >
       <Icon />
+      {badge !== undefined && badge > 0 && (
+        <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent" />
+      )}
     </Button>
   );
 }
@@ -39,6 +44,7 @@ export function DashboardHeader({
   label,
   search,
   alerts,
+  alertCount = 0,
   customize,
   light,
   toggleTheme,
@@ -46,6 +52,7 @@ export function DashboardHeader({
   label: string;
   search: () => void;
   alerts: () => void;
+  alertCount?: number;
   customize: () => void;
   light: boolean;
   toggleTheme: () => void;
@@ -72,7 +79,12 @@ export function DashboardHeader({
           ⌘ K
         </kbd>
       </button>
-      <HeaderAction label="Powiadomienia" icon={Bell} onClick={alerts} />
+      <HeaderAction
+        label="Powiadomienia"
+        icon={Bell}
+        onClick={alerts}
+        badge={alertCount}
+      />
       <HeaderAction
         label="Wygląd i nawigacja"
         icon={SlidersHorizontal}
