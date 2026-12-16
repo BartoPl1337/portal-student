@@ -1,14 +1,17 @@
 import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import {
+  canManageCourse,
   getAccessibleCourseIds,
-  getEffectiveRole,
-  requireAuth,
   requireCourseManager,
+  requireProfile,
   type AuthCtx,
   type UserRole,
 } from "./lib/auth";
+
+const BATCH_SIZE = 100;
 
 const eventTypeValidator = v.union(
   v.literal("lecture"),
@@ -16,6 +19,23 @@ const eventTypeValidator = v.union(
   v.literal("exam"),
   v.literal("other"),
 );
+
+const calendarEventItemValidator = v.object({
+  _id: v.id("calendarEvents"),
+  title: v.string(),
+  description: v.string(),
+  location: v.union(v.string(), v.null()),
+  startDate: v.number(),
+  endDate: v.number(),
+  type: eventTypeValidator,
+  courseId: v.union(v.id("courses"), v.null()),
+  courseName: v.union(v.string(), v.null()),
+  courseShortName: v.union(v.string(), v.null()),
+  courseTone: v.union(v.string(), v.null()),
+  isPersonal: v.boolean(),
+  canEdit: v.boolean(),
+  linkedEventIds: v.array(v.id("calendarEvents")),
+});
 
 function validateEventPayload(args: {
   title: string;
@@ -61,8 +81,11 @@ async function canReadEvent(
   role: UserRole,
   accessibleCourseIds: Set<Id<"courses">>,
 ): Promise<boolean> {
-  if (role === "admin" || event.createdBy === userId) return true;
-  if (event.courseId && accessibleCourseIds.has(event.courseId)) return true;
+  if (role === "admin") return true;
+  if (event.courseId) {
+    return accessibleCourseIds.has(event.courseId);
+  }
+  if (event.createdBy === userId) return true;
   const participation = await ctx.db
     .query("eventParticipants")
     .withIndex("by_userId_and_eventId", (q) =>
@@ -77,9 +100,9 @@ export const listRange = query({
     fromMs: v.number(),
     toMs: v.number(),
   },
+  returns: v.array(calendarEventItemValidator),
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
-    const role = await getEffectiveRole(ctx, user._id);
+    const { user, role } = await requireProfile(ctx);
     const accessibleCourseIds = await getAccessibleCourseIds(
       ctx,
       user._id,
@@ -98,7 +121,10 @@ export const listRange = query({
           .lte("startDate", args.toMs),
       )
       .take(250);
-    for (const ev of ownEvents) eventsById.set(ev._id, ev);
+    for (const ev of ownEvents) {
+      if (ev.courseId && !accessibleCourseIds.has(ev.courseId)) continue;
+      eventsById.set(ev._id, ev);
+    }
 
     // 2. Wydarzenia przypisane do kursów, w których użytkownik uczestniczy
     const courseEventLists = await Promise.all(
@@ -131,6 +157,7 @@ export const listRange = query({
         ev &&
         ev.startDate >= args.fromMs &&
         ev.startDate <= args.toMs &&
+        (!ev.courseId || accessibleCourseIds.has(ev.courseId)) &&
         !eventsById.has(ev._id)
       ) {
         eventsById.set(ev._id, ev);
@@ -153,11 +180,12 @@ export const listRange = query({
     return Array.from(eventsById.values())
       .sort((a, b) => a.startDate - b.startDate)
       .map((ev) => {
-        const course = ev.courseId ? courseMap.get(ev.courseId) : null;
-        const canEdit =
-          role === "admin" ||
-          ev.createdBy === user._id ||
-          (course !== null && course !== undefined && course.teacherId === user._id);
+        const course = ev.courseId ? courseMap.get(ev.courseId) ?? null : null;
+        const canEdit = ev.courseId
+          ? course
+            ? canManageCourse(course, user._id, role)
+            : role === "admin"
+          : role === "admin" || ev.createdBy === user._id;
         return {
           _id: ev._id,
           title: ev.title,
@@ -187,8 +215,9 @@ export const createPersonalEvent = mutation({
     endDate: v.number(),
     type: v.optional(eventTypeValidator),
   },
+  returns: v.id("calendarEvents"),
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
+    const { user } = await requireProfile(ctx);
     const { title, description, location } = validateEventPayload({
       title: args.title,
       description: args.description ?? "Własne wydarzenie",
@@ -225,6 +254,7 @@ export const createCourseEvent = mutation({
     endDate: v.number(),
     type: eventTypeValidator,
   },
+  returns: v.id("calendarEvents"),
   handler: async (ctx, args) => {
     const { user } = await requireCourseManager(ctx, args.courseId);
     const { title, description, location } = validateEventPayload(args);
@@ -258,9 +288,9 @@ export const updateEvent = mutation({
     endDate: v.number(),
     type: v.optional(eventTypeValidator),
   },
+  returns: v.id("calendarEvents"),
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
-    const role = await getEffectiveRole(ctx, user._id);
+    const { user, role } = await requireProfile(ctx);
     const existing = await ctx.db.get(args.eventId);
     if (!existing) {
       throw new ConvexError({
@@ -298,13 +328,38 @@ export const updateEvent = mutation({
   },
 });
 
+export const deleteEventParticipantsBatch = internalMutation({
+  args: {
+    eventId: v.id("calendarEvents"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const participants = await ctx.db
+      .query("eventParticipants")
+      .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
+      .take(BATCH_SIZE + 1);
+    const batch = participants.slice(0, BATCH_SIZE);
+    for (const row of batch) {
+      await ctx.db.delete(row._id);
+    }
+    if (participants.length > BATCH_SIZE) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.calendar.deleteEventParticipantsBatch,
+        { eventId: args.eventId },
+      );
+    }
+    return null;
+  },
+});
+
 export const deleteEvent = mutation({
   args: {
     eventId: v.id("calendarEvents"),
   },
+  returns: v.null(),
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
-    const role = await getEffectiveRole(ctx, user._id);
+    const { user, role } = await requireProfile(ctx);
     const existing = await ctx.db.get(args.eventId);
     if (!existing) {
       throw new ConvexError({
@@ -325,9 +380,17 @@ export const deleteEvent = mutation({
     const participants = await ctx.db
       .query("eventParticipants")
       .withIndex("by_eventId", (q) => q.eq("eventId", args.eventId))
-      .take(500);
-    for (const row of participants) {
+      .take(BATCH_SIZE + 1);
+    const batch = participants.slice(0, BATCH_SIZE);
+    for (const row of batch) {
       await ctx.db.delete(row._id);
+    }
+    if (participants.length > BATCH_SIZE) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.calendar.deleteEventParticipantsBatch,
+        { eventId: args.eventId },
+      );
     }
     await ctx.db.delete(args.eventId);
     return null;
@@ -339,9 +402,9 @@ export const linkEvents = mutation({
     eventId: v.id("calendarEvents"),
     linkedEventIds: v.array(v.id("calendarEvents")),
   },
+  returns: v.array(v.id("calendarEvents")),
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
-    const role = await getEffectiveRole(ctx, user._id);
+    const { user, role } = await requireProfile(ctx);
     const accessibleCourseIds = await getAccessibleCourseIds(
       ctx,
       user._id,

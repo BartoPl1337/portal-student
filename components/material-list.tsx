@@ -19,7 +19,7 @@ import {
 } from "./portal-styles";
 import { usePortal } from "./sidebar-wrapper";
 
-type DemoRoom = (typeof rooms)[number];
+export type DemoRoom = (typeof rooms)[number];
 
 export type LiveCourseMaterial = {
   _id: Id<"courseResources">;
@@ -34,73 +34,6 @@ export type LiveCourseMaterial = {
   courseShortName?: string;
   instructor?: string;
 };
-
-const demoMaterials = rooms.flatMap((room) =>
-  room.files.map((file) => ({ room, file })),
-);
-
-function subscribe(refresh: () => void) {
-  window.addEventListener("storage", refresh);
-  window.addEventListener("favorites-changed", refresh);
-  return () => {
-    window.removeEventListener("storage", refresh);
-    window.removeEventListener("favorites-changed", refresh);
-  };
-}
-
-function useDemoFavorites() {
-  const { user } = usePortal();
-  const key = "student-favorites-v1:" + (user?.id ?? "guest");
-  const saved = useSyncExternalStore(
-    subscribe,
-    () => {
-      try {
-        return localStorage.getItem(key);
-      } catch {
-        return null;
-      }
-    },
-    () => null,
-  );
-  const favorites = new Set(saved ? saved.split(",").filter(Boolean) : []);
-  function toggle(id: string) {
-    if (!favorites.delete(id)) favorites.add(id);
-    try {
-      localStorage.setItem(key, [...favorites].join(","));
-      window.dispatchEvent(new Event("favorites-changed"));
-    } catch {
-      toast.error("Nie udało się zapisać ulubionych.");
-    }
-  }
-  return { favorites, toggle };
-}
-
-function DemoFavoriteButton({
-  file,
-  full = false,
-}: {
-  file: DemoRoom["files"][number];
-  full?: boolean;
-}) {
-  const { favorites, toggle } = useDemoFavorites();
-  const active = favorites.has(file.id);
-  const label = active ? "Usuń z ulubionych" : "Dodaj do ulubionych";
-  return (
-    <button
-      className={
-        full
-          ? primaryButton
-          : cn(iconButton, "size-11", active ? "text-accent" : "text-dim")
-      }
-      title={label}
-      aria-label={full ? label : `${label} – ${file.name}`}
-      onClick={() => toggle(file.id)}
-    >
-      <Star className={active ? "fill-current" : undefined} />
-      {full && label}
-    </button>
-  );
-}
 
 export function LiveMaterialList({
   items,
@@ -206,11 +139,12 @@ export function LiveMaterialList({
                           <button
                             className={primaryButton}
                             onClick={() => {
-                              void toggleFavorite({ resourceId: item._id }).catch(
-                                () =>
-                                  toast.error(
-                                    "Nie udało się zaktualizować ulubionych.",
-                                  ),
+                              void toggleFavorite({
+                                resourceId: item._id,
+                              }).catch(() =>
+                                toast.error(
+                                  "Nie udało się zaktualizować ulubionych.",
+                                ),
                               );
                             }}
                           >
@@ -259,16 +193,23 @@ export function LiveMaterialList({
                   );
                 }}
               >
-                <Star className={item.isFavorite ? "fill-current" : undefined} />
+                <Star
+                  className={item.isFavorite ? "fill-current" : undefined}
+                />
               </button>
               {item.canDelete && (
                 <button
-                  className={cn(iconButton, "size-11 text-dim hover:text-urgent")}
+                  className={cn(
+                    iconButton,
+                    "size-11 text-dim hover:text-urgent",
+                  )}
                   aria-label={`Usuń materiał ${item.title}`}
                   onClick={() => {
                     void deleteResource({ resourceId: item._id })
                       .then(() => toast.success("Usunięto materiał."))
-                      .catch(() => toast.error("Nie udało się usunąć materiału."));
+                      .catch(() =>
+                        toast.error("Nie udało się usunąć materiału."),
+                      );
                   }}
                 >
                   <Trash2 />
@@ -279,6 +220,73 @@ export function LiveMaterialList({
         })}
       </ul>
     </>
+  );
+}
+
+const demoMaterials = rooms.flatMap((room) =>
+  room.files.map((file) => ({ room, file })),
+);
+
+function subscribe(refresh: () => void) {
+  window.addEventListener("storage", refresh);
+  window.addEventListener("favorites-changed", refresh);
+  return () => {
+    window.removeEventListener("storage", refresh);
+    window.removeEventListener("favorites-changed", refresh);
+  };
+}
+
+function useDemoFavorites() {
+  const { user } = usePortal();
+  const key = "student-favorites-v1:" + (user?.id ?? "demo");
+  const saved = useSyncExternalStore(
+    subscribe,
+    () => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  const favorites = new Set(saved ? saved.split(",").filter(Boolean) : []);
+  function toggle(id: string) {
+    if (!favorites.delete(id)) favorites.add(id);
+    try {
+      localStorage.setItem(key, [...favorites].join(","));
+      window.dispatchEvent(new Event("favorites-changed"));
+    } catch {
+      toast.error("Nie udało się zapisać ulubionych.");
+    }
+  }
+  return { favorites, toggle };
+}
+
+function DemoFavoriteButton({
+  file,
+  full = false,
+}: {
+  file: DemoRoom["files"][number];
+  full?: boolean;
+}) {
+  const { favorites, toggle } = useDemoFavorites();
+  const active = favorites.has(file.id);
+  const label = active ? "Usuń z ulubionych" : "Dodaj do ulubionych";
+  return (
+    <button
+      className={
+        full
+          ? primaryButton
+          : cn(iconButton, "size-11", active ? "text-accent" : "text-dim")
+      }
+      title={label}
+      aria-label={full ? label : `${label} – ${file.name}`}
+      onClick={() => toggle(file.id)}
+    >
+      <Star className={active ? "fill-current" : undefined} />
+      {full && label}
+    </button>
   );
 }
 
@@ -410,12 +418,11 @@ function LiveFavoriteMaterialsSection() {
 }
 
 export function Materials() {
-  const { user, sessionPending, isLive } = usePortal();
-  if (sessionPending) return <p role="status">Wczytywanie plików…</p>;
-  const owner = user?.id ?? "guest";
+  const { isLive, isDemo } = usePortal();
+  if (!isLive && !isDemo) return <p role="status">Wczytywanie plików…</p>;
   return (
     <>
-      <PersonalFiles key={owner} owner={owner} />
+      <PersonalFiles />
       <section className={newsSpacing}>
         <div className={sectionHeader}>
           <h2>Ulubione z pokoi</h2>
@@ -426,7 +433,7 @@ export function Materials() {
             Przejdź do pokoi
           </Link>
         </div>
-        {isLive ? <LiveFavoriteMaterialsSection /> : <MaterialList />}
+        {isDemo ? <MaterialList /> : <LiveFavoriteMaterialsSection />}
       </section>
     </>
   );

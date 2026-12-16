@@ -3,6 +3,8 @@ import { api } from "../_generated/api";
 import { createTestConvex, createTestUser } from "../test.setup";
 import { requireOwner } from "./auth";
 
+const firstPage = { numItems: 20, cursor: null };
+
 describe("convex/lib/auth.ts – helpery autoryzacji", () => {
   it("requireOwner przepuszcza właściciela i admina (gdy allowAdmin=true), a blokuje pozostałych", () => {
     const doc = { _id: "doc-1", userId: "owner-1", title: "Notatka" };
@@ -19,7 +21,7 @@ describe("convex/lib/auth.ts – helpery autoryzacji", () => {
     ).toThrow();
   });
 
-  it("obsługuje zalogowanego użytkownika bez wiersza w userProfiles i pozwala go uzupełnić przez ensureProfile", async () => {
+  it("odrzuca konto bez wiersza userProfiles ze wszystkich chronionych funkcji i nie nadaje domyślnej roli studenta", async () => {
     const t = createTestConvex();
     const userWithoutProfile = await createTestUser(t, {
       name: "Bez Profilu",
@@ -31,24 +33,45 @@ describe("convex/lib/auth.ts – helpery autoryzacji", () => {
     expect(usersMe?.user._id).toBe(userWithoutProfile.userId);
     expect(usersMe?.profile).toBeNull();
 
-    const profilesMeBefore = await userWithoutProfile.asUser.query(
+    const profilesMe = await userWithoutProfile.asUser.query(
       api.profiles.me,
       {},
     );
-    expect(profilesMeBefore?.hasProfile).toBe(false);
-    expect(profilesMeBefore?.role).toBe("student");
+    expect(profilesMe?.hasProfile).toBe(false);
+    expect(profilesMe?.role).toBeNull();
+    expect(profilesMe?.faculty).toBeNull();
+    expect(profilesMe?.group).toBeNull();
+    expect(profilesMe?.studyYear).toBeNull();
 
-    // Domyślnie bez profilu użytkownik nie ma uprawnień admina ani prowadzącego
+    // Chronione zapytania i mutacje odrzucają użytkownika bez profilu (PROFILE_NOT_FOUND)
     await expect(
-      userWithoutProfile.asUser.query(api.users.listUsers, {}),
+      userWithoutProfile.asUser.query(api.users.listUsers, {
+        paginationOpts: firstPage,
+      }),
     ).rejects.toThrow();
-
-    await userWithoutProfile.asUser.mutation(api.profiles.ensureProfile, {});
-    const profilesMeAfter = await userWithoutProfile.asUser.query(
-      api.profiles.me,
-      {},
-    );
-    expect(profilesMeAfter?.hasProfile).toBe(true);
+    await expect(
+      userWithoutProfile.asUser.query(api.courses.listMyCourses, {}),
+    ).rejects.toThrow();
+    await expect(
+      userWithoutProfile.asUser.query(api.tasks.listMine, {
+        paginationOpts: firstPage,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      userWithoutProfile.asUser.query(api.messages.listConversations, {
+        paginationOpts: firstPage,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      userWithoutProfile.asUser.query(api.forum.listThreads, {
+        paginationOpts: firstPage,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      userWithoutProfile.asUser.mutation(api.profiles.updateProfile, {
+        faculty: "WMI",
+      }),
+    ).rejects.toThrow();
   });
 
   it("odrzuca wygasłą sesję w users.me i funkcjach wymagających uwierzytelnienia", async () => {
@@ -61,7 +84,9 @@ describe("convex/lib/auth.ts – helpery autoryzacji", () => {
 
     expect(await expiredAdmin.asUser.query(api.users.me, {})).toBeNull();
     await expect(
-      expiredAdmin.asUser.query(api.users.listUsers, {}),
+      expiredAdmin.asUser.query(api.users.listUsers, {
+        paginationOpts: firstPage,
+      }),
     ).rejects.toThrow();
   });
 });

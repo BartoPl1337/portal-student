@@ -84,12 +84,17 @@ function LivePersonalFiles() {
     }
   }
 
-  function confirmRemoval(file: { _id: Id<"personalFiles">; fileName: string }) {
+  function confirmRemoval(file: {
+    _id: Id<"personalFiles">;
+    fileName: string;
+  }) {
     open({
       title: "Usunąć plik?",
       body: (
         <>
-          <p>Plik „{file.fileName}” zostanie trwale usunięty z Twojego konta.</p>
+          <p>
+            Plik „{file.fileName}” zostanie trwale usunięty z Twojego konta.
+          </p>
           <div className="flex justify-end gap-2">
             <button className={chip} onClick={() => open(null)}>
               Anuluj
@@ -362,8 +367,9 @@ function DemoPersonalFiles({ owner }: { owner: string }) {
   );
 }
 
-export function PersonalFiles({ owner }: { owner: string }) {
-  const { isLive } = usePortal();
-  if (isLive) return <LivePersonalFiles />;
-  return <DemoPersonalFiles owner={owner} />;
+export function PersonalFiles() {
+  const { isLive, isDemo } = usePortal();
+  if (isDemo) return <DemoPersonalFiles owner="demo" />;
+  if (!isLive) return <p role="status">Wczytywanie plików…</p>;
+  return <LivePersonalFiles />;
 }

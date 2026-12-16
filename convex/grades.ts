@@ -2,10 +2,19 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireCourseManager, requireCourseMember } from "./lib/auth";
 
+const gradeItemValidator = v.object({
+  _id: v.id("grades"),
+  title: v.string(),
+  value: v.string(),
+  comment: v.union(v.string(), v.null()),
+  updatedAt: v.number(),
+});
+
 export const listMyGradesForCourse = query({
   args: {
     courseId: v.id("courses"),
   },
+  returns: v.array(gradeItemValidator),
   handler: async (ctx, args) => {
     const { user } = await requireCourseMember(ctx, args.courseId);
     const grades = await ctx.db
@@ -14,7 +23,7 @@ export const listMyGradesForCourse = query({
         q.eq("courseId", args.courseId).eq("studentId", user._id),
       )
       .order("desc")
-      .take(50);
+      .take(200);
 
     return grades.map((grade) => ({
       _id: grade._id,
@@ -34,6 +43,7 @@ export const upsertGrade = mutation({
     value: v.string(),
     comment: v.optional(v.string()),
   },
+  returns: v.id("grades"),
   handler: async (ctx, args) => {
     const { user, course } = await requireCourseManager(ctx, args.courseId);
     const title = args.title.trim();
@@ -64,13 +74,15 @@ export const upsertGrade = mutation({
       });
     }
 
-    const existingList = await ctx.db
+    const existing = await ctx.db
       .query("grades")
-      .withIndex("by_courseId_and_studentId", (q) =>
-        q.eq("courseId", args.courseId).eq("studentId", args.studentId),
+      .withIndex("by_courseId_and_studentId_and_title", (q) =>
+        q
+          .eq("courseId", args.courseId)
+          .eq("studentId", args.studentId)
+          .eq("title", title),
       )
-      .take(50);
-    const existing = existingList.find((grade) => grade.title === title);
+      .first();
     const now = Date.now();
 
     if (existing) {

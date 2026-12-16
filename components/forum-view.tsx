@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import {
   ArrowLeft,
   MessageSquare,
@@ -15,10 +15,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatTimestamp } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
-import {
-  initialDemoForumThreads,
-  type DemoForumThread,
-} from "./portal-data";
+import { initialDemoForumThreads, type DemoForumThread } from "./portal-data";
 import {
   chip,
   field,
@@ -136,6 +133,15 @@ function LiveThreadDetail({
   onBack: () => void;
 }) {
   const data = useQuery(api.forum.getThreadWithReplies, { threadId });
+  const {
+    results: replies,
+    status: repliesStatus,
+    loadMore: loadMoreReplies,
+  } = usePaginatedQuery(
+    api.forum.listReplies,
+    { threadId },
+    { initialNumItems: 30 },
+  );
   const createPost = useMutation(api.forum.createPost);
   const deletePost = useMutation(api.forum.deletePost);
   const [replyText, setReplyText] = useState("");
@@ -145,7 +151,7 @@ function LiveThreadDetail({
     return <p className="py-4 text-dim">Wczytywanie wątku…</p>;
   }
 
-  const { thread, replies } = data;
+  const { thread } = data;
 
   async function submitReply(event: React.FormEvent) {
     event.preventDefault();
@@ -220,9 +226,9 @@ function LiveThreadDetail({
         <p className="mt-4 max-w-prose whitespace-pre-line">{thread.content}</p>
       </article>
 
-      <h2 className="mb-2">Odpowiedzi ({replies.length})</h2>
+      <h2 className="mb-2">Odpowiedzi ({thread.replyCount})</h2>
       <div className="mb-4 space-y-2.5">
-        {!replies.length && (
+        {!replies.length && repliesStatus !== "LoadingFirstPage" && (
           <p className="py-2 text-sm text-dim">
             Brak odpowiedzi. Dodaj pierwszą poniżej!
           </p>
@@ -254,9 +260,22 @@ function LiveThreadDetail({
             <p className="mt-2 whitespace-pre-line text-sm">{reply.content}</p>
           </div>
         ))}
+        {repliesStatus === "CanLoadMore" && (
+          <div className="flex justify-center pt-1">
+            <button
+              className={cn(chip, "px-3 py-1.5 text-xs")}
+              onClick={() => loadMoreReplies(30)}
+            >
+              Załaduj więcej odpowiedzi
+            </button>
+          </div>
+        )}
       </div>
 
-      <form className="flex flex-col gap-2.5" onSubmit={(e) => void submitReply(e)}>
+      <form
+        className="flex flex-col gap-2.5"
+        onSubmit={(e) => void submitReply(e)}
+      >
         <textarea
           rows={3}
           maxLength={4000}
@@ -291,10 +310,15 @@ function LiveForumView({ initialThread }: { initialThread?: string }) {
   const [query, setQuery] = useState("");
 
   const coursesData = useQuery(api.courses.listMyCourses, {});
-  const threads = useQuery(api.forum.listThreads, {
-    courseId: courseFilter,
-    limit: 50,
-  });
+  const {
+    results: threads,
+    status: threadsStatus,
+    loadMore: loadMoreThreads,
+  } = usePaginatedQuery(
+    api.forum.listThreads,
+    { courseId: courseFilter },
+    { initialNumItems: 25 },
+  );
 
   if (selectedThreadId) {
     return (
@@ -306,7 +330,7 @@ function LiveForumView({ initialThread }: { initialThread?: string }) {
   }
 
   const term = query.trim().toLocaleLowerCase("pl-PL");
-  const filtered = (threads ?? []).filter(
+  const filtered = threads.filter(
     (item) =>
       !term ||
       `${item.title} ${item.content} ${item.tags.join(" ")}`
@@ -380,7 +404,7 @@ function LiveForumView({ initialThread }: { initialThread?: string }) {
         </div>
       </div>
 
-      {!threads ? (
+      {threadsStatus === "LoadingFirstPage" ? (
         <p className="py-4 text-dim">Wczytywanie wątków…</p>
       ) : !filtered.length ? (
         <p className="py-4 text-dim">Brak wątków spełniających kryteria.</p>
@@ -406,6 +430,16 @@ function LiveForumView({ initialThread }: { initialThread?: string }) {
               </span>
             </button>
           ))}
+          {threadsStatus === "CanLoadMore" && (
+            <div className="mt-3 flex justify-center">
+              <button
+                className={cn(chip, "px-3 py-1.5 text-xs")}
+                onClick={() => loadMoreThreads(25)}
+              >
+                Załaduj starsze wątki
+              </button>
+            </div>
+          )}
         </div>
       )}
     </>
@@ -624,7 +658,9 @@ function DemoForumView() {
       <div className={cn(heading, "flex items-center justify-between gap-2.5")}>
         <div>
           <h1>Forum</h1>
-          <small>Tryb demo · dyskusje studenckie (zmiany lokalne w sesji)</small>
+          <small>
+            Tryb demo · dyskusje studenckie (zmiany lokalne w sesji)
+          </small>
         </div>
         <button
           className={primaryButton}
@@ -724,8 +760,9 @@ function DemoForumView() {
 }
 
 export function ForumView({ initialThread }: { initialThread?: string }) {
-  const { isLive, sessionPending } = usePortal();
-  if (sessionPending) {
+  const { isLive, isDemo } = usePortal();
+  if (isDemo) return <DemoForumView />;
+  if (!isLive) {
     return (
       <>
         <h1 className={heading}>Forum</h1>
@@ -733,8 +770,5 @@ export function ForumView({ initialThread }: { initialThread?: string }) {
       </>
     );
   }
-  if (isLive) {
-    return <LiveForumView initialThread={initialThread} />;
-  }
-  return <DemoForumView />;
+  return <LiveForumView initialThread={initialThread} />;
 }

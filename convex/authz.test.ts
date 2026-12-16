@@ -19,9 +19,17 @@ describe("Autoryzacja, RBAC i izolacja danych w Convex", () => {
     await expect(
       t.query(api.calendar.listRange, { fromMs: 0, toMs: 10_000 }),
     ).rejects.toThrow();
-    await expect(t.query(api.tasks.listMine, {})).rejects.toThrow();
+    await expect(
+      t.query(api.tasks.listMine, {
+        paginationOpts: { numItems: 20, cursor: null },
+      }),
+    ).rejects.toThrow();
     await expect(t.query(api.courses.listMyCourses, {})).rejects.toThrow();
-    await expect(t.query(api.messages.listConversations, {})).rejects.toThrow();
+    await expect(
+      t.query(api.messages.listConversations, {
+        paginationOpts: { numItems: 20, cursor: null },
+      }),
+    ).rejects.toThrow();
     await expect(
       t.mutation(api.calendar.createPersonalEvent, {
         title: "Test",
@@ -37,7 +45,9 @@ describe("Autoryzacja, RBAC i izolacja danych w Convex", () => {
     });
     expect(await expired.asUser.query(api.profiles.me, {})).toBeNull();
     await expect(
-      expired.asUser.query(api.tasks.listMine, {}),
+      expired.asUser.query(api.tasks.listMine, {
+        paginationOpts: { numItems: 20, cursor: null },
+      }),
     ).rejects.toThrow();
   });
 
@@ -262,9 +272,12 @@ describe("Autoryzacja, RBAC i izolacja danych w Convex", () => {
     const globalAnnId = await admin.asUser.mutation(api.announcements.create, {
       title: "Komunikat dziekanatu",
       content: "Treść",
-      authorLabel: "Dziekanat",
     });
     expect(globalAnnId).toBeDefined();
+    const feed = await admin.asUser.query(api.announcements.listFeed, {
+      limit: 10,
+    });
+    expect(feed.find((a) => a._id === globalAnnId)?.author).toBe("Admin");
 
     // Zapisany student ma dostęp do kursu, niezapisany jest odrzucany
     const details = await enrolled.asUser.query(api.courses.getCourseDetails, {
@@ -417,5 +430,345 @@ describe("Autoryzacja, RBAC i izolacja danych w Convex", () => {
       ctx.db.query("forumPosts").take(20),
     );
     expect(remainingPosts).toHaveLength(0);
+  });
+
+  it("chroni prywatne awatary przez /files?avatar oraz filtruje nieprawidłowe fileUrl", async () => {
+    const t = createTestConvex();
+    const owner = await createTestUser(t, { name: "Właściciel", role: "student" });
+    const other = await createTestUser(t, { name: "Inny", role: "student" });
+
+    await t.run(async (ctx) => {
+      const avatarId = await ctx.storage.store(
+        new Blob(["PNGDATA"], { type: "image/png" }),
+      );
+      await ctx.db.patch(owner.profileId!, { avatarStorageId: avatarId });
+    });
+
+    const me = await owner.asUser.query(api.profiles.me, {});
+    expect(me?.avatarUrl).toBe(
+      `/api/files?avatar=${encodeURIComponent(owner.userId)}`,
+    );
+
+    const okRes = await owner.asUser.fetch(`/files?avatar=${owner.userId}`);
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get("content-type")).toBe("image/png");
+    expect(okRes.headers.get("content-disposition")).toContain("inline");
+    expect(okRes.headers.get("cache-control")).toContain("no-store");
+    expect(await okRes.text()).toBe("PNGDATA");
+
+    expect((await other.asUser.fetch(`/files?avatar=${owner.userId}`)).status).toBe(404);
+    expect((await t.fetch(`/files?avatar=${owner.userId}`)).status).toBe(404);
+
+    // Niezaufane zewnętrzne fileUrl nie są zwracane
+    const teacher = await createTestUser(t, { role: "teacher" });
+    const courseId = await teacher.asUser.mutation(api.courses.createCourse, {
+      name: "Sieci",
+      description: "Opis",
+    });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("courseResources", {
+        courseId,
+        uploadedBy: teacher.userId,
+        title: "Zły link",
+        description: "Opis",
+        fileUrl: "https://evil.invalid/leak.pdf",
+      });
+    });
+    const list = await teacher.asUser.query(api.materials.listByCourse, {
+      courseId,
+    });
+    expect(list[0]?.url).toBeNull();
+  });
+
+  it("weryfikuje istnienie i rolę studenta w enrollStudent oraz powiązania wydarzeń w announcements.create", async () => {
+    const t = createTestConvex();
+    const admin = await createTestUser(t, { name: "Admin", role: "admin" });
+    const teacher = await createTestUser(t, { name: "dr Kowalski", role: "teacher" });
+    const otherTeacher = await createTestUser(t, { name: "dr Nowak", role: "teacher" });
+    const student = await createTestUser(t, { name: "Student", role: "student" });
+    const noProfile = await createTestUser(t, {
+      name: "Bez Profilu",
+      skipProfile: true,
+    });
+
+    const courseA = await teacher.asUser.mutation(api.courses.createCourse, {
+      name: "Kurs A",
+      description: "Opis A",
+    });
+    const courseB = await otherTeacher.asUser.mutation(api.courses.createCourse, {
+      name: "Kurs B",
+      description: "Opis B",
+    });
+
+    // enrollStudent odrzuca nieistniejącego użytkownika, konto bez profilu, prowadzącego i admina
+    await expect(
+      teacher.asUser.mutation(api.courses.enrollStudent, {
+        courseId: courseA,
+        studentId: "nieistniejacy-id",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      teacher.asUser.mutation(api.courses.enrollStudent, {
+        courseId: courseA,
+        studentId: noProfile.userId,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      teacher.asUser.mutation(api.courses.enrollStudent, {
+        courseId: courseA,
+        studentId: otherTeacher.userId,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      teacher.asUser.mutation(api.courses.enrollStudent, {
+        courseId: courseA,
+        studentId: admin.userId,
+      }),
+    ).rejects.toThrow();
+
+    // Poprawny student zostaje zapisany
+    await teacher.asUser.mutation(api.courses.enrollStudent, {
+      courseId: courseA,
+      studentId: student.userId,
+    });
+
+    // announcements.create sprawdza powiązane wydarzenie
+    const eventA = await teacher.asUser.mutation(api.calendar.createCourseEvent, {
+      courseId: courseA,
+      title: "Kolokwium A",
+      description: "Opis",
+      startDate: 1000,
+      endDate: 2000,
+      type: "exam",
+    });
+    const eventB = await otherTeacher.asUser.mutation(
+      api.calendar.createCourseEvent,
+      {
+        courseId: courseB,
+        title: "Kolokwium B",
+        description: "Opis",
+        startDate: 1000,
+        endDate: 2000,
+        type: "exam",
+      },
+    );
+    const personalEv = await teacher.asUser.mutation(
+      api.calendar.createPersonalEvent,
+      {
+        title: "Prywatne",
+        startDate: 1000,
+        endDate: 2000,
+      },
+    );
+
+    // Zgodne wydarzenie z tego samego kursu przechodzi
+    await expect(
+      teacher.asUser.mutation(api.announcements.create, {
+        courseId: courseA,
+        title: "Przypomnienie",
+        content: "Treść",
+        linkedEventId: eventA,
+      }),
+    ).resolves.toBeDefined();
+
+    // Wydarzenie z innego kursu lub osobiste jest odrzucane
+    await expect(
+      teacher.asUser.mutation(api.announcements.create, {
+        courseId: courseA,
+        title: "Błędny kurs",
+        content: "Treść",
+        linkedEventId: eventB,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      teacher.asUser.mutation(api.announcements.create, {
+        courseId: courseA,
+        title: "Prywatne wydarzenie",
+        content: "Treść",
+        linkedEventId: personalEv,
+      }),
+    ).rejects.toThrow();
+
+    // Ogłoszenie ogólnouczelniane nie może podpinać wydarzenia kursu ani prywatnego
+    await expect(
+      admin.asUser.mutation(api.announcements.create, {
+        title: "Globalne z eventem",
+        content: "Treść",
+        linkedEventId: eventA,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("blokuje edycję i usuwanie wpisów forum po wypisaniu autora z kursu oraz odbiera uprawnienia po degradacji prowadzącego", async () => {
+    const t = createTestConvex();
+    const admin = await createTestUser(t, { name: "Admin", role: "admin" });
+    const teacher = await createTestUser(t, { name: "dr Jan", role: "teacher" });
+    const student = await createTestUser(t, {
+      name: "Studentka",
+      email: "studentka@uczelnia.invalid",
+      role: "student",
+    });
+
+    const courseId = await teacher.asUser.mutation(api.courses.createCourse, {
+      name: "Programowanie",
+      description: "Kurs",
+    });
+    await teacher.asUser.mutation(api.courses.enrollStudent, {
+      courseId,
+      studentId: student.userId,
+    });
+
+    await teacher.asUser.mutation(api.calendar.createCourseEvent, {
+      courseId,
+      title: "Wykład 1",
+      description: "Sala 1",
+      startDate: 10_000,
+      endDate: 20_000,
+      type: "lecture",
+    });
+
+    // Studentka tworzy wątek na forum kursu
+    const threadId = await student.asUser.mutation(api.forum.createPost, {
+      courseId,
+      title: "Pytanie z kursu",
+      content: "Pierwotna treść",
+    });
+
+    // Po wypisaniu studentki traci ona możliwość edycji i usunięcia własnego wątku w kursie
+    await teacher.asUser.mutation(api.courses.unenrollStudent, {
+      courseId,
+      studentId: student.userId,
+    });
+    await expect(
+      student.asUser.query(api.forum.getThreadWithReplies, { threadId }),
+    ).rejects.toThrow();
+    await expect(
+      student.asUser.mutation(api.forum.updatePost, {
+        postId: threadId,
+        content: "Próba edycji po wypisaniu",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      student.asUser.mutation(api.forum.deletePost, { postId: threadId }),
+    ).rejects.toThrow();
+
+    // Admin nadal może zmoderować/usunąć ten wątek
+    await admin.asUser.mutation(api.forum.deletePost, { postId: threadId });
+
+    // Ponownie zapisz studentkę, następnie zdegraduj prowadzącego do studenta
+    await teacher.asUser.mutation(api.courses.enrollStudent, {
+      courseId,
+      studentId: student.userId,
+    });
+    await admin.asUser.mutation(api.users.updateUserRole, {
+      targetUserId: teacher.userId,
+      role: "student",
+    });
+
+    // Zdegradowany prowadzący traci dostęp do szczegółów kursu, listy e-maili uczestników i wydarzeń kursu
+    const demotedCourses = await teacher.asUser.query(
+      api.courses.listMyCourses,
+      {},
+    );
+    expect(demotedCourses.courses).toHaveLength(0);
+    await expect(
+      teacher.asUser.query(api.courses.getCourseDetails, { courseId }),
+    ).rejects.toThrow();
+    const demotedEvents = await teacher.asUser.query(api.calendar.listRange, {
+      fromMs: 0,
+      toMs: 30_000,
+    });
+    expect(demotedEvents).toHaveLength(0);
+
+    // Nawet jeśli w bazie istniałby kurs ze starym teacherId zdegradowanej osoby,
+    // canManageCourse nadal odmawia dostępu bez aktywnej roli teacher/admin
+    await t.run(async (ctx) => {
+      await ctx.db.patch(courseId, { teacherId: teacher.userId });
+    });
+    await expect(
+      teacher.asUser.query(api.courses.getCourseDetails, { courseId }),
+    ).rejects.toThrow();
+  });
+
+  it("egzekwuje RBAC w listCourseParticipants, listEnrollableStudents i reassignTeacher", async () => {
+    const t = createTestConvex();
+    const admin = await createTestUser(t, { name: "Admin", role: "admin" });
+    const teacherA = await createTestUser(t, { name: "dr A", role: "teacher" });
+    const teacherB = await createTestUser(t, { name: "dr B", role: "teacher" });
+    const student = await createTestUser(t, { name: "Student", role: "student" });
+
+    const courseId = await teacherA.asUser.mutation(api.courses.createCourse, {
+      name: "Systemy operacyjne",
+      description: "Opis",
+    });
+
+    const page = { numItems: 20, cursor: null };
+    // Student i obcy prowadzący nie mają dostępu do list zarządzania zapisami
+    await expect(
+      student.asUser.query(api.courses.listCourseParticipants, {
+        courseId,
+        paginationOpts: page,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      teacherB.asUser.query(api.courses.listEnrollableStudents, {
+        courseId,
+        paginationOpts: page,
+      }),
+    ).rejects.toThrow();
+
+    // Właściwy prowadzący widzi studenta do zapisania, zapisuje go i widzi na liście uczestników
+    const before = await teacherA.asUser.query(
+      api.courses.listEnrollableStudents,
+      { courseId, paginationOpts: page },
+    );
+    expect(before.page).toEqual([
+      expect.objectContaining({
+        userId: student.userId,
+        isEnrolled: false,
+      }),
+    ]);
+
+    await teacherA.asUser.mutation(api.courses.enrollStudent, {
+      courseId,
+      studentId: student.userId,
+    });
+
+    const participants = await teacherA.asUser.query(
+      api.courses.listCourseParticipants,
+      { courseId, paginationOpts: page },
+    );
+    expect(participants.page.map((p) => p.userId)).toEqual([student.userId]);
+
+    // Tylko admin może zmienić prowadzącego i nie może przypisać studenta jako prowadzącego
+    await expect(
+      teacherA.asUser.mutation(api.courses.reassignTeacher, {
+        courseId,
+        teacherId: teacherB.userId,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      admin.asUser.mutation(api.courses.reassignTeacher, {
+        courseId,
+        teacherId: student.userId,
+      }),
+    ).rejects.toThrow();
+
+    await admin.asUser.mutation(api.courses.reassignTeacher, {
+      courseId,
+      teacherId: teacherB.userId,
+    });
+    // Po przekazaniu kursu dr A traci uprawnienia zarządzania, a dr B je zyskuje
+    await expect(
+      teacherA.asUser.query(api.courses.listCourseParticipants, {
+        courseId,
+        paginationOpts: page,
+      }),
+    ).rejects.toThrow();
+    const byNewTeacher = await teacherB.asUser.query(
+      api.courses.listCourseParticipants,
+      { courseId, paginationOpts: page },
+    );
+    expect(byNewTeacher.page.map((p) => p.userId)).toEqual([student.userId]);
   });
 });

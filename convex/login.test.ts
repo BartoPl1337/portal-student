@@ -134,4 +134,49 @@ describe("Better Auth przez HTTP", () => {
       expect(await (await session()).json()).toBeNull();
     },
   );
+
+  it("egzekwuje rozproszony rate limit w bazie Convex i zwraca HTTP 429 po przekroczeniu progu logowań", async () => {
+    const t = createTestConvex();
+    const admin = await createTestUser(t, { name: "Admin", role: "admin" });
+    const email = "ratelimit@example.invalid";
+    const password = crypto.randomUUID();
+    await admin.asUser.mutation(api.users.createAccountByAdmin, {
+      email,
+      password,
+      name: "Test Rate Limit",
+      role: "student",
+    });
+
+    const { POST } = await import("../app/api/auth/[...all]/route");
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      const target = new URL(url);
+      return t.fetch(target.pathname + target.search, init);
+    });
+
+    const attempt = (ip: string, pwd: string) =>
+      POST(
+        new Request(origin + "/api/auth/sign-in/email", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: origin,
+            "x-real-ip": ip,
+          },
+          body: JSON.stringify({ email, password: pwd }),
+        }),
+      );
+
+    for (let i = 0; i < 5; i += 1) {
+      const res = await attempt("203.0.113.10", crypto.randomUUID());
+      expect(res.status).toBe(401);
+    }
+
+    const throttled = await attempt("203.0.113.10", password);
+    expect(throttled.status).toBe(429);
+    expect(Number(throttled.headers.get("x-retry-after"))).toBeGreaterThan(0);
+
+    // Inny adres IP nie jest zablokowany przez licznik pierwszego IP
+    const otherIpSuccess = await attempt("203.0.113.11", password);
+    expect(otherIpSuccess.status).toBe(200);
+  });
 });

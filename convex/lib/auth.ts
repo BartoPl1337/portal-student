@@ -1,4 +1,4 @@
-import { ConvexError } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { components } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -7,15 +7,45 @@ import { authComponent } from "../auth";
 export type AuthCtx = QueryCtx | MutationCtx;
 export type UserRole = Doc<"userProfiles">["role"];
 
+export const roleValidator = v.union(
+  v.literal("student"),
+  v.literal("teacher"),
+  v.literal("admin"),
+);
+
+export const authUserSummaryValidator = v.object({
+  _id: v.string(),
+  name: v.string(),
+  email: v.string(),
+  image: v.union(v.string(), v.null()),
+});
+
 export type AuthUserSummary = {
   _id: string;
   name: string;
   email: string;
-  image?: string | null;
+  image: string | null;
 };
 
-export const DEFAULT_FACULTY = "Wydział Matematyki i Informatyki";
-export const DEFAULT_GROUP = "Grupa 2";
+const SAFE_LEGACY_MATERIAL_PATH = /^\/materials\/[A-Za-z0-9._-]+$/;
+
+export function sanitizeLegacyFileUrl(fileUrl?: string): string | null {
+  if (!fileUrl) return null;
+  if (fileUrl.includes("..") || !SAFE_LEGACY_MATERIAL_PATH.test(fileUrl)) {
+    return null;
+  }
+  return fileUrl;
+}
+
+export function canManageCourse(
+  course: Pick<Doc<"courses">, "teacherId">,
+  userId: string,
+  role: UserRole,
+): boolean {
+  return (
+    role === "admin" || (role === "teacher" && course.teacherId === userId)
+  );
+}
 
 export async function getOptionalAuthUser(
   ctx: AuthCtx,
@@ -54,24 +84,18 @@ export async function getProfileByUserId(
 export async function requireProfile(ctx: AuthCtx): Promise<{
   user: AuthUserSummary;
   profile: Doc<"userProfiles">;
+  role: UserRole;
 }> {
   const user = await requireAuth(ctx);
   const profile = await getProfileByUserId(ctx, user._id);
   if (!profile) {
     throw new ConvexError({
       code: "PROFILE_NOT_FOUND",
-      message: "Brak profilu użytkownika w bazie.",
+      message:
+        "Brak profilu użytkownika w bazie. Skontaktuj się z administratorem.",
     });
   }
-  return { user, profile };
-}
-
-export async function getEffectiveRole(
-  ctx: AuthCtx,
-  userId: string,
-): Promise<UserRole> {
-  const profile = await getProfileByUserId(ctx, userId);
-  return profile?.role ?? "student";
+  return { user, profile, role: profile.role };
 }
 
 export async function requireRole(
@@ -80,11 +104,9 @@ export async function requireRole(
 ): Promise<{
   user: AuthUserSummary;
   role: UserRole;
-  profile: Doc<"userProfiles"> | null;
+  profile: Doc<"userProfiles">;
 }> {
-  const user = await requireAuth(ctx);
-  const profile = await getProfileByUserId(ctx, user._id);
-  const role: UserRole = profile?.role ?? "student";
+  const { user, profile, role } = await requireProfile(ctx);
   if (!allowedRoles.includes(role)) {
     throw new ConvexError({
       code: "FORBIDDEN",
@@ -122,24 +144,47 @@ export async function getAccessibleCourseIds(
   userId: string,
   role: UserRole,
 ): Promise<Set<Id<"courses">>> {
-  if (role === "admin") {
-    const allCourses = await ctx.db.query("courses").take(200);
-    return new Set(allCourses.map((course) => course._id));
-  }
-  const [participations, taught] = await Promise.all([
-    ctx.db
-      .query("courseParticipants")
-      .withIndex("by_userId", (q) => q.eq("userId", userId))
-      .take(200),
-    ctx.db
-      .query("courses")
-      .withIndex("by_teacherId", (q) => q.eq("teacherId", userId))
-      .take(200),
-  ]);
   const ids = new Set<Id<"courses">>();
-  for (const row of participations) ids.add(row.courseId);
-  for (const course of taught) ids.add(course._id);
+  if (role === "admin") {
+    for await (const course of ctx.db.query("courses")) {
+      ids.add(course._id);
+    }
+    return ids;
+  }
+
+  for await (const row of ctx.db
+    .query("courseParticipants")
+    .withIndex("by_userId", (q) => q.eq("userId", userId))) {
+    ids.add(row.courseId);
+  }
+
+  if (role === "teacher") {
+    for await (const course of ctx.db
+      .query("courses")
+      .withIndex("by_teacherId", (q) => q.eq("teacherId", userId))) {
+      ids.add(course._id);
+    }
+  }
   return ids;
+}
+
+export async function hasCourseAccess(
+  ctx: AuthCtx,
+  courseId: Id<"courses">,
+  userId: string,
+  role: UserRole,
+  course?: Doc<"courses"> | null,
+): Promise<boolean> {
+  const targetCourse = course === undefined ? await ctx.db.get(courseId) : course;
+  if (!targetCourse) return false;
+  if (canManageCourse(targetCourse, userId, role)) return true;
+  const enrollment = await ctx.db
+    .query("courseParticipants")
+    .withIndex("by_courseId_and_userId", (q) =>
+      q.eq("courseId", courseId).eq("userId", userId),
+    )
+    .first();
+  return Boolean(enrollment);
 }
 
 export async function requireCourseMember(
@@ -148,10 +193,10 @@ export async function requireCourseMember(
 ): Promise<{
   user: AuthUserSummary;
   role: UserRole;
+  profile: Doc<"userProfiles">;
   course: Doc<"courses">;
 }> {
-  const user = await requireAuth(ctx);
-  const role = await getEffectiveRole(ctx, user._id);
+  const { user, profile, role } = await requireProfile(ctx);
   const course = await ctx.db.get(courseId);
   if (!course) {
     throw new ConvexError({
@@ -159,8 +204,8 @@ export async function requireCourseMember(
       message: "Nie znaleziono przedmiotu.",
     });
   }
-  if (role === "admin" || course.teacherId === user._id) {
-    return { user, role, course };
+  if (canManageCourse(course, user._id, role)) {
+    return { user, role, profile, course };
   }
   const enrollment = await ctx.db
     .query("courseParticipants")
@@ -174,7 +219,7 @@ export async function requireCourseMember(
       message: "Nie jesteś zapisany do tego przedmiotu.",
     });
   }
-  return { user, role, course };
+  return { user, role, profile, course };
 }
 
 export async function requireCourseManager(
@@ -183,9 +228,10 @@ export async function requireCourseManager(
 ): Promise<{
   user: AuthUserSummary;
   role: UserRole;
+  profile: Doc<"userProfiles">;
   course: Doc<"courses">;
 }> {
-  const { user, role } = await requireRole(ctx, ["teacher", "admin"]);
+  const { user, role, profile } = await requireRole(ctx, ["teacher", "admin"]);
   const course = await ctx.db.get(courseId);
   if (!course) {
     throw new ConvexError({
@@ -193,13 +239,13 @@ export async function requireCourseManager(
       message: "Nie znaleziono przedmiotu.",
     });
   }
-  if (role !== "admin" && course.teacherId !== user._id) {
+  if (!canManageCourse(course, user._id, role)) {
     throw new ConvexError({
       code: "FORBIDDEN",
       message: "Tylko prowadzący tego przedmiotu może wprowadzać zmiany.",
     });
   }
-  return { user, role, course };
+  return { user, role, profile, course };
 }
 
 export async function requireConversationMember(
@@ -207,9 +253,11 @@ export async function requireConversationMember(
   conversationId: Id<"conversations">,
 ): Promise<{
   user: AuthUserSummary;
+  role: UserRole;
+  profile: Doc<"userProfiles">;
   membership: Doc<"conversationMembers">;
 }> {
-  const user = await requireAuth(ctx);
+  const { user, role, profile } = await requireProfile(ctx);
   const membership = await ctx.db
     .query("conversationMembers")
     .withIndex("by_conversationId_and_userId", (q) =>
@@ -222,7 +270,23 @@ export async function requireConversationMember(
       message: "Brak dostępu do tej rozmowy.",
     });
   }
-  return { user, membership };
+  return { user, role, profile, membership };
+}
+
+export async function getAuthUserById(
+  ctx: AuthCtx,
+  userId: string,
+): Promise<{ id: string; name: string; email: string } | null> {
+  const doc = (await ctx.runQuery(components.betterAuth.adapter.findOne, {
+    model: "user",
+    where: [{ field: "_id", value: userId }],
+  })) as { _id: string; name?: string; email?: string } | null;
+  if (!doc) return null;
+  return {
+    id: String(doc._id),
+    name: doc.name ?? "Użytkownik",
+    email: doc.email ?? "",
+  };
 }
 
 export async function getAuthUserSummaryMap(
@@ -234,22 +298,15 @@ export async function getAuthUserSummaryMap(
   if (!uniqueIds.length) return map;
 
   const results = await Promise.all(
-    uniqueIds.map(async (id) => {
-      const doc = (await ctx.runQuery(components.betterAuth.adapter.findOne, {
-        model: "user",
-        where: [{ field: "_id", value: id }],
-      })) as { _id: string; name?: string; email?: string } | null;
-      return { id, doc };
-    }),
+    uniqueIds.map(async (id) => ({
+      id,
+      doc: await getAuthUserById(ctx, id),
+    })),
   );
 
   for (const { id, doc } of results) {
     if (doc) {
-      map.set(id, {
-        id: String(doc._id),
-        name: doc.name ?? "Użytkownik",
-        email: doc.email ?? "",
-      });
+      map.set(id, doc);
     }
   }
   return map;

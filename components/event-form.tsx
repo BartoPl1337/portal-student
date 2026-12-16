@@ -26,7 +26,7 @@ export function EventForm({
   start?: string;
   end?: string;
 }) {
-  const { createEvent, updateEvent, removeEvent, setDay, open, today, isLive } =
+  const { createEvent, updateEvent, removeEvent, setDay, open, today } =
     usePortal();
   const router = useRouter();
   const form = useForm({
@@ -137,11 +137,7 @@ export function EventForm({
           </form.Field>
         ))}
       </div>
-      <small>
-        {isLive
-          ? "Wydarzenie zapisze się na Twoim koncie w chmurze."
-          : "Tryb demo · zmiany zapisują się lokalnie w przeglądarce."}
-      </small>
+      <small>Wydarzenie zapisze się na Twoim koncie w chmurze.</small>
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(submitting) => (
           <SubmitButton disabled={submitting}>

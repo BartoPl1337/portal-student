@@ -1,21 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { hasAuthSessionCookie } from "@/lib/auth-cookies";
+import { hasDemoCookie, isDemoModeEnabled } from "@/lib/demo-mode";
+import { buildSecurityHeaders } from "@/lib/security-headers";
 
 // Szybkie przekierowanie gości. Serwer sprawdza sesję także w każdej stronie.
 export function proxy(request: NextRequest) {
+  const cookies = request.cookies.getAll();
   const guest =
     request.nextUrl.pathname !== "/login" &&
-    !hasAuthSessionCookie(request.cookies.getAll());
+    !hasAuthSessionCookie(cookies) &&
+    !(isDemoModeEnabled() && hasDemoCookie(cookies));
   const response = guest
     ? NextResponse.redirect(new URL("/login", request.url))
     : NextResponse.next();
-  response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("X-Frame-Options", "SAMEORIGIN");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set(
-    "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=()",
-  );
+  for (const header of buildSecurityHeaders()) {
+    response.headers.set(header.key, header.value);
+  }
   return response;
 }
 

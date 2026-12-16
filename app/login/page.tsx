@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import LoginForm from "@/components/login-form";
+import { isDemoModeEnabled } from "@/lib/demo-mode";
 import { hasPortalSession } from "@/lib/portal-session";
 import {
   parsePreferencesCookie,
@@ -16,5 +17,10 @@ export default async function LoginPage() {
   const initialPreferences = parsePreferencesCookie(
     cookieStore.get(preferencesCookieName)?.value,
   );
-  return <LoginForm initialPreferences={initialPreferences} />;
+  return (
+    <LoginForm
+      initialPreferences={initialPreferences}
+      demoEnabled={isDemoModeEnabled()}
+    />
+  );
 }

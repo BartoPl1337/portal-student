@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
@@ -8,16 +9,55 @@ import {
   type MutationCtx,
 } from "./_generated/server";
 import {
+  canManageCourse,
   getAccessibleCourseIds,
   getAuthUserSummaryMap,
-  getEffectiveRole,
-  requireAuth,
   requireCourseManager,
   requireCourseMember,
   requireOwner,
+  requireProfile,
+  sanitizeLegacyFileUrl,
 } from "./lib/auth";
-
 import { maxUploadBytes } from "../lib/file-limits";
+
+const BATCH_SIZE = 100;
+
+const courseMaterialValidator = v.object({
+  _id: v.id("courseResources"),
+  courseId: v.id("courses"),
+  title: v.string(),
+  description: v.string(),
+  fileName: v.string(),
+  mimeType: v.string(),
+  sizeBytes: v.union(v.number(), v.null()),
+  url: v.union(v.string(), v.null()),
+  publishedAt: v.number(),
+  isFavorite: v.boolean(),
+  canDelete: v.boolean(),
+});
+
+const favoriteMaterialValidator = v.object({
+  _id: v.id("courseResources"),
+  courseId: v.id("courses"),
+  courseName: v.string(),
+  courseShortName: v.string(),
+  instructor: v.string(),
+  title: v.string(),
+  description: v.string(),
+  fileName: v.string(),
+  url: v.union(v.string(), v.null()),
+  publishedAt: v.number(),
+  isFavorite: v.boolean(),
+});
+
+const personalFileValidator = v.object({
+  _id: v.id("personalFiles"),
+  fileName: v.string(),
+  mimeType: v.string(),
+  sizeBytes: v.number(),
+  added: v.number(),
+  url: v.string(),
+});
 
 // Starsze rekordy mogły wskazywać ten sam obiekt. Nie kasuj używanej kopii.
 async function deleteIfUnreferenced(
@@ -56,20 +96,42 @@ export const uploadCourse = internalQuery({
 
 export const resolveDownload = internalQuery({
   args: {
-    kind: v.union(v.literal("personal"), v.literal("resource")),
+    kind: v.union(
+      v.literal("personal"),
+      v.literal("resource"),
+      v.literal("avatar"),
+    ),
     id: v.string(),
   },
   returns: v.union(
     v.null(),
-    v.object({ storageId: v.id("_storage"), fileName: v.string() }),
+    v.object({
+      storageId: v.id("_storage"),
+      fileName: v.string(),
+      contentType: v.union(v.string(), v.null()),
+    }),
   ),
   handler: async (ctx, { kind, id }) => {
-    const user = await requireAuth(ctx);
+    const { user, profile } = await requireProfile(ctx);
+    if (kind === "avatar") {
+      if (id !== "me" && id !== user._id) return null;
+      if (!profile.avatarStorageId) return null;
+      const meta = await ctx.db.system.get("_storage", profile.avatarStorageId);
+      return {
+        storageId: profile.avatarStorageId,
+        fileName: "avatar",
+        contentType: meta?.contentType ?? null,
+      };
+    }
     if (kind === "personal") {
       const fileId = ctx.db.normalizeId("personalFiles", id);
       const file = fileId && (await ctx.db.get(fileId));
       if (!file || file.userId !== user._id) return null;
-      return { storageId: file.storageId, fileName: file.fileName };
+      return {
+        storageId: file.storageId,
+        fileName: file.fileName,
+        contentType: null,
+      };
     }
     const resourceId = ctx.db.normalizeId("courseResources", id);
     const resource = resourceId && (await ctx.db.get(resourceId));
@@ -78,6 +140,7 @@ export const resolveDownload = internalQuery({
     return {
       storageId: resource.storageId,
       fileName: resource.fileName ?? resource.title,
+      contentType: null,
     };
   },
 });
@@ -86,11 +149,13 @@ export const listByCourse = query({
   args: {
     courseId: v.id("courses"),
   },
+  returns: v.array(courseMaterialValidator),
   handler: async (ctx, args) => {
     const { user, role, course } = await requireCourseMember(
       ctx,
       args.courseId,
     );
+    const manager = canManageCourse(course, user._id, role);
     const [resources, favorites] = await Promise.all([
       ctx.db
         .query("courseResources")
@@ -104,31 +169,29 @@ export const listByCourse = query({
     ]);
     const favoriteSet = new Set(favorites.map((row) => row.resourceId));
 
-    return await Promise.all(
-      resources.map(async (resource) => ({
-        _id: resource._id,
-        courseId: resource.courseId,
-        title: resource.title,
-        description: resource.description,
-        fileName: resource.fileName ?? resource.title,
-        mimeType: resource.mimeType ?? "application/pdf",
-        sizeBytes: resource.sizeBytes ?? null,
-        url: resource.storageId
-          ? `/api/files?resource=${resource._id}`
-          : (resource.fileUrl ?? null),
-        publishedAt: resource._creationTime,
-        isFavorite: favoriteSet.has(resource._id),
-        canDelete: role === "admin" || course.teacherId === user._id,
-      })),
-    );
+    return resources.map((resource) => ({
+      _id: resource._id,
+      courseId: resource.courseId,
+      title: resource.title,
+      description: resource.description,
+      fileName: resource.fileName ?? resource.title,
+      mimeType: resource.mimeType ?? "application/pdf",
+      sizeBytes: resource.sizeBytes ?? null,
+      url: resource.storageId
+        ? `/api/files?resource=${resource._id}`
+        : sanitizeLegacyFileUrl(resource.fileUrl),
+      publishedAt: resource._creationTime,
+      isFavorite: favoriteSet.has(resource._id),
+      canDelete: manager,
+    }));
   },
 });
 
 export const listFavorites = query({
   args: {},
+  returns: v.array(favoriteMaterialValidator),
   handler: async (ctx) => {
-    const user = await requireAuth(ctx);
-    const role = await getEffectiveRole(ctx, user._id);
+    const { user, role } = await requireProfile(ctx);
     const accessibleCourses = await getAccessibleCourseIds(ctx, user._id, role);
 
     const favoriteRows = await ctx.db
@@ -160,28 +223,26 @@ export const listFavorites = query({
       Array.from(courseMap.values()).map((course) => course.teacherId),
     );
 
-    return await Promise.all(
-      resources.map(async (resource) => {
-        const course = courseMap.get(resource.courseId);
-        return {
-          _id: resource._id,
-          courseId: resource.courseId,
-          courseName: course?.name ?? "Przedmiot",
-          courseShortName: course?.shortName ?? course?.name ?? "Przedmiot",
-          instructor: course
-            ? (teacherMap.get(course.teacherId)?.name ?? "Prowadzący")
-            : "Prowadzący",
-          title: resource.title,
-          description: resource.description,
-          fileName: resource.fileName ?? resource.title,
-          url: resource.storageId
-            ? `/api/files?resource=${resource._id}`
-            : (resource.fileUrl ?? null),
-          publishedAt: resource._creationTime,
-          isFavorite: true,
-        };
-      }),
-    );
+    return resources.map((resource) => {
+      const course = courseMap.get(resource.courseId);
+      return {
+        _id: resource._id,
+        courseId: resource.courseId,
+        courseName: course?.name ?? "Przedmiot",
+        courseShortName: course?.shortName ?? course?.name ?? "Przedmiot",
+        instructor: course
+          ? (teacherMap.get(course.teacherId)?.name ?? "Prowadzący")
+          : "Prowadzący",
+        title: resource.title,
+        description: resource.description,
+        fileName: resource.fileName ?? resource.title,
+        url: resource.storageId
+          ? `/api/files?resource=${resource._id}`
+          : sanitizeLegacyFileUrl(resource.fileUrl),
+        publishedAt: resource._creationTime,
+        isFavorite: true,
+      };
+    });
   },
 });
 
@@ -189,6 +250,7 @@ export const toggleFavorite = mutation({
   args: {
     resourceId: v.id("courseResources"),
   },
+  returns: v.boolean(),
   handler: async (ctx, args) => {
     const resource = await ctx.db.get(args.resourceId);
     if (!resource) {
@@ -266,23 +328,67 @@ export const createCourseResource = internalMutation({
       sizeBytes: storageMeta.size,
     });
 
-    const participants = await ctx.db
+    const content = `${course.shortName ?? course.name} · ${title}`;
+    const href = `/courses?room=${course._id}`;
+    const firstBatch = await ctx.db
       .query("courseParticipants")
       .withIndex("by_courseId", (q) => q.eq("courseId", args.courseId))
-      .take(300);
+      .paginate({ numItems: BATCH_SIZE, cursor: null });
 
-    for (const participant of participants) {
+    for (const participant of firstBatch.page) {
       if (participant.userId === user._id) continue;
       await ctx.db.insert("notifications", {
         userId: participant.userId,
         type: "new_material",
-        content: `${course.shortName ?? course.name} · ${title}`,
-        href: `/courses?room=${course._id}`,
+        content,
+        href,
         isRead: false,
       });
     }
 
+    if (!firstBatch.isDone) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.notifications.notifyCourseParticipantsBatch,
+        {
+          courseId: args.courseId,
+          excludeUserId: user._id,
+          type: "new_material",
+          content,
+          href,
+          cursor: firstBatch.continueCursor,
+        },
+      );
+    }
+
     return resourceId;
+  },
+});
+
+export const deleteFavoriteResourcesBatch = internalMutation({
+  args: {
+    resourceId: v.id("courseResources"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const favorites = await ctx.db
+      .query("favoriteResources")
+      .withIndex("by_resourceId", (q) => q.eq("resourceId", args.resourceId))
+      .take(BATCH_SIZE + 1);
+
+    const batch = favorites.slice(0, BATCH_SIZE);
+    for (const fav of batch) {
+      await ctx.db.delete(fav._id);
+    }
+
+    if (favorites.length > BATCH_SIZE) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.materials.deleteFavoriteResourcesBatch,
+        { resourceId: args.resourceId },
+      );
+    }
+    return null;
   },
 });
 
@@ -290,6 +396,7 @@ export const deleteCourseResource = mutation({
   args: {
     resourceId: v.id("courseResources"),
   },
+  returns: v.null(),
   handler: async (ctx, args) => {
     const resource = await ctx.db.get(args.resourceId);
     if (!resource) {
@@ -303,9 +410,17 @@ export const deleteCourseResource = mutation({
     const favorites = await ctx.db
       .query("favoriteResources")
       .withIndex("by_resourceId", (q) => q.eq("resourceId", args.resourceId))
-      .take(500);
-    for (const fav of favorites) {
+      .take(BATCH_SIZE + 1);
+    const batch = favorites.slice(0, BATCH_SIZE);
+    for (const fav of batch) {
       await ctx.db.delete(fav._id);
+    }
+    if (favorites.length > BATCH_SIZE) {
+      await ctx.scheduler.runAfter(
+        0,
+        internal.materials.deleteFavoriteResourcesBatch,
+        { resourceId: args.resourceId },
+      );
     }
 
     await ctx.db.delete(args.resourceId);
@@ -316,24 +431,23 @@ export const deleteCourseResource = mutation({
 
 export const listPersonalFiles = query({
   args: {},
+  returns: v.array(personalFileValidator),
   handler: async (ctx) => {
-    const user = await requireAuth(ctx);
+    const { user } = await requireProfile(ctx);
     const files = await ctx.db
       .query("personalFiles")
       .withIndex("by_userId", (q) => q.eq("userId", user._id))
       .order("desc")
       .take(100);
 
-    return await Promise.all(
-      files.map(async (file) => ({
-        _id: file._id,
-        fileName: file.fileName,
-        mimeType: file.mimeType,
-        sizeBytes: file.sizeBytes,
-        added: file._creationTime,
-        url: `/api/files?personal=${file._id}`,
-      })),
-    );
+    return files.map((file) => ({
+      _id: file._id,
+      fileName: file.fileName,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+      added: file._creationTime,
+      url: `/api/files?personal=${file._id}`,
+    }));
   },
 });
 
@@ -344,7 +458,7 @@ export const savePersonalFile = internalMutation({
     fileName: v.string(),
   },
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
+    const { user } = await requireProfile(ctx);
     const fileName = args.fileName.trim();
     if (!fileName || fileName.length > 200) {
       throw new ConvexError({
@@ -381,9 +495,9 @@ export const deletePersonalFile = mutation({
   args: {
     fileId: v.id("personalFiles"),
   },
+  returns: v.null(),
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
-    const role = await getEffectiveRole(ctx, user._id);
+    const { user, role } = await requireProfile(ctx);
     const file = requireOwner(
       await ctx.db.get(args.fileId),
       user._id,

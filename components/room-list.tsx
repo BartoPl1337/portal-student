@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import {
   ArrowLeft,
   ChevronDown,
@@ -8,10 +8,13 @@ import {
   GraduationCap,
   Megaphone,
   Plus,
+  Search,
   Upload,
+  UserMinus,
+  UserPlus,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -23,7 +26,14 @@ import { cn } from "@/lib/utils";
 import { CourseIcon } from "./course-icon";
 import { LiveMaterialList, MaterialList } from "./material-list";
 import { addDays, formatDate, rooms } from "./portal-data";
-import { chip, field, heading, primaryButton, row } from "./portal-styles";
+import {
+  chip,
+  field,
+  heading,
+  iconButton,
+  primaryButton,
+  row,
+} from "./portal-styles";
 import { usePortal } from "./sidebar-wrapper";
 
 const card =
@@ -277,11 +287,311 @@ function AddGradeForm({
   );
 }
 
+function EnrollStudentModal({ courseId }: { courseId: Id<"courses"> }) {
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.courses.listEnrollableStudents,
+    { courseId },
+    { initialNumItems: 30 },
+  );
+  const enrollStudent = useMutation(api.courses.enrollStudent);
+  const unenrollStudent = useMutation(api.courses.unenrollStudent);
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const term = search.trim().toLocaleLowerCase("pl-PL");
+  const filtered = results.filter(
+    (student) =>
+      !term ||
+      `${student.name} ${student.email} ${student.faculty} ${student.group ?? ""}`
+        .toLocaleLowerCase("pl-PL")
+        .includes(term),
+  );
+
+  return (
+    <div className="flex flex-col gap-3">
+      <label className="flex items-center gap-2 rounded-xl border border-rule bg-hover px-3 focus-within:border-accent">
+        <Search className="size-4 text-dim" />
+        <input
+          autoFocus
+          type="search"
+          aria-label="Szukaj studenta"
+          placeholder="Szukaj studenta po nazwisku lub e-mailu…"
+          className="min-w-0 flex-1 py-2 text-sm text-ink placeholder:text-dim"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
+      {status === "LoadingFirstPage" ? (
+        <p className="text-sm text-dim">Wczytywanie listy studentów…</p>
+      ) : !filtered.length ? (
+        <p className="text-sm text-dim">
+          Brak studentów spełniających kryteria.
+        </p>
+      ) : (
+        <ul className="max-h-[340px] divide-y divide-rule overflow-y-auto pr-1 [scrollbar-width:thin]">
+          {filtered.map((student) => (
+            <li
+              key={student.userId}
+              className="flex items-center justify-between gap-2.5 py-2.5"
+            >
+              <div className="min-w-0 flex-1">
+                <b className="font-[590]">{student.name}</b>
+                <small>
+                  {[student.email, student.faculty || null, student.group]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              </div>
+              {student.isEnrolled ? (
+                <button
+                  disabled={busyId === student.userId}
+                  className={cn(chip, "px-3 py-1.5 text-xs text-urgent")}
+                  onClick={async () => {
+                    setBusyId(student.userId);
+                    try {
+                      await unenrollStudent({
+                        courseId,
+                        studentId: student.userId,
+                      });
+                      toast.success(`Wypisano studenta ${student.name}.`);
+                    } catch {
+                      toast.error("Nie udało się wypisać studenta.");
+                    } finally {
+                      setBusyId(null);
+                    }
+                  }}
+                >
+                  <UserMinus className="size-3.5" />
+                  Wypisz
+                </button>
+              ) : (
+                <button
+                  disabled={busyId === student.userId}
+                  className={cn(primaryButton, "px-3 py-1.5 text-xs")}
+                  onClick={async () => {
+                    setBusyId(student.userId);
+                    try {
+                      await enrollStudent({
+                        courseId,
+                        studentId: student.userId,
+                      });
+                      toast.success(`Zapisano studenta ${student.name}.`);
+                    } catch {
+                      toast.error("Nie udało się zapisać studenta.");
+                    } finally {
+                      setBusyId(null);
+                    }
+                  }}
+                >
+                  <UserPlus className="size-3.5" />
+                  Zapisz
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {status === "CanLoadMore" && (
+        <button
+          className={cn(chip, "mx-auto px-3 py-1.5 text-xs")}
+          onClick={() => loadMore(30)}
+        >
+          Załaduj więcej studentów
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ReassignTeacherForm({
+  courseId,
+  currentTeacherId,
+  onDone,
+}: {
+  courseId: Id<"courses">;
+  currentTeacherId: string;
+  onDone: () => void;
+}) {
+  const { results: teachers, status: teachersStatus } = usePaginatedQuery(
+    api.users.listUsers,
+    { role: "teacher" },
+    { initialNumItems: 50 },
+  );
+  const { results: admins, status: adminsStatus } = usePaginatedQuery(
+    api.users.listUsers,
+    { role: "admin" },
+    { initialNumItems: 50 },
+  );
+  const reassignTeacher = useMutation(api.courses.reassignTeacher);
+  const [teacherId, setTeacherId] = useState(currentTeacherId);
+  const [busy, setBusy] = useState(false);
+
+  const candidates = [...teachers, ...admins];
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!teacherId) return;
+    setBusy(true);
+    try {
+      await reassignTeacher({ courseId, teacherId });
+      toast.success("Zmieniono prowadzącego przedmiotu.");
+      onDone();
+    } catch {
+      toast.error("Nie udało się zmienić prowadzącego.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (
+    teachersStatus === "LoadingFirstPage" ||
+    adminsStatus === "LoadingFirstPage"
+  ) {
+    return <p className="text-sm text-dim">Wczytywanie listy prowadzących…</p>;
+  }
+
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
+      <label className="text-sm">
+        Nowy prowadzący
+        <select
+          required
+          className={`${field} mt-1`}
+          value={teacherId}
+          onChange={(e) => setTeacherId(e.target.value)}
+        >
+          {candidates.map((person) => (
+            <option key={person.userId} value={person.userId}>
+              {person.name} ({person.email})
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" disabled={busy} className={primaryButton}>
+        {busy ? "Zapisywanie…" : "Zapisz prowadzącego"}
+      </button>
+    </form>
+  );
+}
+
+function CourseParticipantsTab({ courseId }: { courseId: Id<"courses"> }) {
+  const { open } = usePortal();
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.courses.listCourseParticipants,
+    { courseId },
+    { initialNumItems: 30 },
+  );
+  const unenrollStudent = useMutation(api.courses.unenrollStudent);
+
+  function confirmUnenroll(participant: { userId: string; name: string }) {
+    open({
+      title: "Wypisać studenta?",
+      body: (
+        <>
+          <p>
+            Student „{participant.name}” utraci dostęp do materiałów, ogłoszeń i
+            forum tego przedmiotu.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button className={chip} onClick={() => open(null)}>
+              Anuluj
+            </button>
+            <button
+              className={primaryButton}
+              onClick={async () => {
+                open(null);
+                try {
+                  await unenrollStudent({
+                    courseId,
+                    studentId: participant.userId,
+                  });
+                  toast.success(`Wypisano studenta ${participant.name}.`);
+                } catch {
+                  toast.error("Nie udało się wypisać studenta.");
+                }
+              }}
+            >
+              Wypisz
+            </button>
+          </div>
+        </>
+      ),
+    });
+  }
+
+  return (
+    <div>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <p className="text-sm text-dim">
+          Zarządzaj listą studentów zapisanych do tego pokoju.
+        </p>
+        <button
+          className={cn(primaryButton, "px-3 py-2 text-xs")}
+          onClick={() =>
+            open({
+              title: "Zapisz studentów",
+              body: <EnrollStudentModal courseId={courseId} />,
+            })
+          }
+        >
+          <UserPlus className="size-4" />
+          Zapisz studenta
+        </button>
+      </div>
+      {status === "LoadingFirstPage" ? (
+        <p className="py-3 text-sm text-dim">Wczytywanie uczestników…</p>
+      ) : !results.length ? (
+        <p className="py-3 text-sm text-dim">
+          Brak zapisanych studentów w tym przedmiocie.
+        </p>
+      ) : (
+        <>
+          <ul className="divide-y divide-rule">
+            {results.map((participant) => (
+              <li
+                key={participant.userId}
+                className="flex items-center justify-between gap-2 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <b className="font-[590]">{participant.name}</b>
+                  <small>{participant.email || "Brak e-maila"}</small>
+                </div>
+                <button
+                  className={cn(
+                    iconButton,
+                    "size-10 text-dim hover:text-urgent",
+                  )}
+                  aria-label={`Wypisz ${participant.name}`}
+                  title="Wypisz z przedmiotu"
+                  onClick={() => confirmUnenroll(participant)}
+                >
+                  <UserMinus className="size-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {status === "CanLoadMore" && (
+            <div className="mt-3 flex justify-center">
+              <button
+                className={cn(chip, "px-3 py-1.5 text-xs")}
+                onClick={() => loadMore(30)}
+              >
+                Załaduj więcej uczestników
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 function CreateCourseForm({ onDone }: { onDone: () => void }) {
   const createCourse = useMutation(api.courses.createCourse);
   const [name, setName] = useState("");
   const [shortName, setShortName] = useState("");
   const [description, setDescription] = useState("");
+  const [group, setGroup] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: React.FormEvent) {
@@ -292,6 +602,7 @@ function CreateCourseForm({ onDone }: { onDone: () => void }) {
         name: name.trim(),
         shortName: shortName.trim() || undefined,
         description: description.trim(),
+        group: group.trim() || undefined,
       });
       toast.success("Utworzono nowy pokój przedmiotu.");
       onDone();
@@ -325,6 +636,15 @@ function CreateCourseForm({ onDone }: { onDone: () => void }) {
         />
       </label>
       <label className="text-sm">
+        Grupa (opcjonalnie)
+        <input
+          maxLength={60}
+          className={`${field} mt-1`}
+          value={group}
+          onChange={(e) => setGroup(e.target.value)}
+        />
+      </label>
+      <label className="text-sm">
         Opis
         <textarea
           required
@@ -349,7 +669,7 @@ function LiveRoomDetails({
   courseId: Id<"courses">;
   showAnnouncement: boolean;
 }) {
-  const { open } = usePortal();
+  const { open, profile } = usePortal();
   const details = useQuery(api.courses.getCourseDetails, { courseId });
   const markAsRead = useMutation(api.announcements.markAsRead);
 
@@ -368,6 +688,17 @@ function LiveRoomDetails({
   }
 
   const unreadAnnouncements = details.announcements.filter((a) => !a.isRead);
+  const subtitle = [
+    details.instructor,
+    details.group,
+    `${details.participantsCount} uczestników`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const tabLabels = details.canManage
+    ? ["Materiały", "Ogłoszenia", "Moje oceny", "Uczestnicy"]
+    : ["Materiały", "Ogłoszenia", "Moje oceny"];
 
   return (
     <>
@@ -389,10 +720,7 @@ function LiveRoomDetails({
           <h1 className="text-[clamp(26px,2.6vw,36px)] wrap-anywhere mobile:text-[21px]">
             {details.name}
           </h1>
-          <p className="mt-1 text-sm text-dim mobile:text-xs">
-            {details.instructor} · {details.group} · {details.participantsCount}{" "}
-            uczestników
-          </p>
+          <p className="mt-1 text-sm text-dim mobile:text-xs">{subtitle}</p>
         </div>
         {details.canManage && (
           <div className="flex flex-wrap gap-2">
@@ -430,6 +758,18 @@ function LiveRoomDetails({
               <Megaphone />
               Ogłoszenie
             </button>
+            <button
+              className={chip}
+              onClick={() =>
+                open({
+                  title: "Zapisz studentów",
+                  body: <EnrollStudentModal courseId={details._id} />,
+                })
+              }
+            >
+              <UserPlus />
+              Zapisy
+            </button>
             {details.participants.length > 0 && (
               <button
                 className={chip}
@@ -450,6 +790,26 @@ function LiveRoomDetails({
                 Ocena
               </button>
             )}
+            {profile?.role === "admin" && (
+              <button
+                className={chip}
+                onClick={() =>
+                  open({
+                    title: "Zmień prowadzącego",
+                    body: (
+                      <ReassignTeacherForm
+                        courseId={details._id}
+                        currentTeacherId={details.teacherId}
+                        onDone={() => open(null)}
+                      />
+                    ),
+                  })
+                }
+              >
+                <Users />
+                Prowadzący
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -466,9 +826,9 @@ function LiveRoomDetails({
       >
         <Tabs.List
           aria-label="Sekcje pokoju"
-          className="mb-3.5 flex gap-6 border-b border-rule mobile:justify-between mobile:gap-0 mobile:text-[13px] max-[360px]:text-xs"
+          className="mb-3.5 flex flex-wrap gap-6 border-b border-rule mobile:justify-between mobile:gap-2 mobile:text-[13px] max-[360px]:text-xs"
         >
-          {["Materiały", "Ogłoszenia", "Moje oceny"].map((label) => (
+          {tabLabels.map((label) => (
             <Tabs.Trigger
               key={label}
               value={label}
@@ -522,7 +882,9 @@ function LiveRoomDetails({
                     {formatShortDate(grade.updatedAt)}
                   </small>
                 </div>
-                <b className="text-xl tabular-nums text-accent">{grade.value}</b>
+                <b className="text-xl tabular-nums text-accent">
+                  {grade.value}
+                </b>
               </div>
             ))
           ) : (
@@ -531,6 +893,11 @@ function LiveRoomDetails({
             </p>
           )}
         </Tabs.Content>
+        {details.canManage && (
+          <Tabs.Content value="Uczestnicy">
+            <CourseParticipantsTab courseId={details._id} />
+          </Tabs.Content>
+        )}
       </Tabs.Root>
     </>
   );
@@ -911,29 +1278,13 @@ function DemoRoomDetails({
   );
 }
 
-export function RoomList({
+function DemoRoomList({
   selected,
   showAnnouncement,
 }: {
   selected?: string;
   showAnnouncement: boolean;
 }) {
-  const { isLive } = usePortal();
-  const router = useRouter();
-
-  // Preserve bookmarks from the original anchor-based room list.
-  useEffect(() => {
-    const match = /^#room-(\d+)$/.exec(location.hash);
-    if (!selected && match && rooms[Number(match[1])])
-      router.replace(`/courses?room=${Number(match[1])}`);
-  }, [router, selected]);
-
-  if (isLive) {
-    return (
-      <LiveRoomList selected={selected} showAnnouncement={showAnnouncement} />
-    );
-  }
-
   const room = rooms.find((_, index) => String(index) === selected);
   if (room)
     return (
@@ -969,5 +1320,31 @@ export function RoomList({
         </div>
       </div>
     </>
+  );
+}
+
+export function RoomList({
+  selected,
+  showAnnouncement,
+}: {
+  selected?: string;
+  showAnnouncement: boolean;
+}) {
+  const { isLive, isDemo } = usePortal();
+  if (isDemo) {
+    return (
+      <DemoRoomList selected={selected} showAnnouncement={showAnnouncement} />
+    );
+  }
+  if (!isLive) {
+    return (
+      <>
+        <h1 className={heading}>Pokoje</h1>
+        <p className="py-4 text-dim">Wczytywanie przedmiotów…</p>
+      </>
+    );
+  }
+  return (
+    <LiveRoomList selected={selected} showAnnouncement={showAnnouncement} />
   );
 }

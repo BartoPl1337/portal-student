@@ -7,9 +7,17 @@ import { Button } from "./ui/button";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
-import { Eye, EyeOff, Layers, LockKeyhole, Mail } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  Layers,
+  LockKeyhole,
+  Mail,
+  Telescope,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { endDemoSession, startDemoSession } from "@/lib/demo-mode";
 import { defaultPreferences, type Preferences } from "@/lib/preferences";
 import { loginSchema } from "@/lib/schemas/auth";
 import { usePreferences } from "./portal-preferences";
@@ -71,11 +79,14 @@ function CredentialsForm() {
           setError(
             error.status === 401
               ? "Nieprawidłowy adres e-mail lub hasło."
-              : unavailable,
+              : error.status === 429
+                ? "Zbyt wiele prób logowania. Odczekaj chwilę i spróbuj ponownie."
+                : unavailable,
           );
           return;
         }
         setRedirecting(true);
+        endDemoSession();
         router.replace("/");
         router.refresh();
       } catch {
@@ -159,10 +170,14 @@ function CredentialsForm() {
 
 export default function LoginForm({
   initialPreferences = defaultPreferences,
+  demoEnabled = false,
 }: {
   initialPreferences?: Preferences;
+  demoEnabled?: boolean;
 }) {
   const { style, prefs } = usePreferences(initialPreferences);
+  const router = useRouter();
+  const [enteringDemo, setEnteringDemo] = useState(false);
   return (
     <main
       id="studio"
@@ -193,6 +208,28 @@ export default function LoginForm({
           Zaloguj się do swojego konta studenckiego.
         </p>
         <CredentialsForm />
+        {demoEnabled && (
+          <div className="border-t border-rule pt-5">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={enteringDemo}
+              className="min-h-[46px] w-full rounded-full border border-edge text-[15px] font-[650] text-ink hover:bg-hover"
+              onClick={() => {
+                setEnteringDemo(true);
+                startDemoSession();
+                router.replace("/");
+                router.refresh();
+              }}
+            >
+              <Telescope className="size-[18px]" aria-hidden />
+              {enteringDemo ? "Otwieranie demo…" : "Przeglądaj wersję demo"}
+            </Button>
+            <p className="mt-2 text-[13px] text-dim">
+              Dane przykładowe. Zmiany zostają tylko w tej przeglądarce.
+            </p>
+          </div>
+        )}
       </section>
     </main>
   );

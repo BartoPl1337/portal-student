@@ -14,10 +14,15 @@ import {
 } from "@/components/portal-styles";
 import { usePortal } from "@/components/sidebar-wrapper";
 
-function NewAnnouncementForm({ onDone }: { onDone: () => void }) {
+function NewAnnouncementForm({
+  senderName,
+  onDone,
+}: {
+  senderName: string;
+  onDone: () => void;
+}) {
   const createAnnouncement = useMutation(api.announcements.create);
   const [title, setTitle] = useState("");
-  const [authorLabel, setAuthorLabel] = useState("Dziekanat");
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -32,7 +37,6 @@ function NewAnnouncementForm({ onDone }: { onDone: () => void }) {
       await createAnnouncement({
         title: title.trim(),
         content: content.trim(),
-        authorLabel: authorLabel.trim() || undefined,
       });
       toast.success("Opublikowano ogłoszenie.");
       onDone();
@@ -45,6 +49,7 @@ function NewAnnouncementForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form className="flex flex-col gap-3" onSubmit={(e) => void submit(e)}>
+      <small>Nadawca: {senderName}</small>
       <label className="text-sm">
         Tytuł
         <input
@@ -55,16 +60,6 @@ function NewAnnouncementForm({ onDone }: { onDone: () => void }) {
           placeholder="Np. Zmiana godzin dziekanatu"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-        />
-      </label>
-      <label className="text-sm">
-        Nadawca
-        <input
-          maxLength={80}
-          className={`${field} mt-1`}
-          placeholder="Np. Dziekanat"
-          value={authorLabel}
-          onChange={(e) => setAuthorLabel(e.target.value)}
         />
       </label>
       <label className="text-sm">
@@ -94,13 +89,18 @@ export function AnnouncementsView() {
     <>
       <div className={`${heading} flex items-center justify-between gap-2.5`}>
         <h1>Ogłoszenia</h1>
-        {canPublishGlobal && (
+        {canPublishGlobal && profile && (
           <button
             className={primaryButton}
             onClick={() =>
               open({
                 title: "Nowe ogłoszenie uczelniane",
-                body: <NewAnnouncementForm onDone={() => open(null)} />,
+                body: (
+                  <NewAnnouncementForm
+                    senderName={profile.name}
+                    onDone={() => open(null)}
+                  />
+                ),
               })
             }
           >

@@ -82,7 +82,7 @@ function EventDetails({ entry }: { entry: Entry }) {
 }
 
 function AddTaskForm({ defaultDay }: { defaultDay: string }) {
-  const { createTask, open, isLive } = usePortal();
+  const { createTask, open } = usePortal();
   const [title, setTitle] = useState("");
   const [courseLabel, setCourseLabel] = useState("");
   const [dueDay, setDueDay] = useState(defaultDay);
@@ -148,11 +148,7 @@ function AddTaskForm({ defaultDay }: { defaultDay: string }) {
         />
         Oznacz jako pilne
       </label>
-      <small>
-        {isLive
-          ? "Termin zapisze się na Twoim koncie."
-          : "Tryb demo · zmiana lokalna w tej sesji."}
-      </small>
+      <small>Termin zapisze się na Twoim koncie.</small>
       <button type="submit" disabled={busy} className={primaryButton}>
         {busy ? "Dodawanie…" : "Dodaj termin"}
       </button>
@@ -234,7 +230,8 @@ function Agenda({ entries }: { entries: Entry[] }) {
 }
 
 function Deadlines() {
-  const { tasks, toggleTask, open, today } = usePortal();
+  const { tasks, canLoadMoreTasks, loadMoreTasks, toggleTask, open, today } =
+    usePortal();
   const completedCount = tasks.filter((task) => task.isCompleted).length;
 
   return (
@@ -297,6 +294,16 @@ function Deadlines() {
           </button>
         );
       })}
+      {canLoadMoreTasks && (
+        <div className="mt-2 flex justify-center">
+          <button
+            className={cn(chip, "px-3 py-1.5 text-xs")}
+            onClick={loadMoreTasks}
+          >
+            Załaduj więcej terminów
+          </button>
+        </div>
+      )}
       <div className={newsSpacing}>
         <div className={sectionHeader}>
           <h2>Ogłoszenia</h2>
@@ -312,7 +319,7 @@ function Deadlines() {
 }
 
 export default function Dashboard() {
-  const { events, setDay, open, today, clock, isDemo } = usePortal();
+  const { events, setDay, open, today, clock } = usePortal();
 
   const entries = events
     .filter((entry) => entry.day === today)
@@ -330,14 +337,6 @@ export default function Dashboard() {
             <span className="size-[3px] rounded-full bg-current" />
             Pozostałe wydarzenia:{" "}
             {entries.filter((entry) => entry.end > clock).length}
-            {isDemo && (
-              <>
-                <span className="size-[3px] rounded-full bg-current" />
-                <Link href="/login" className="text-accent hover:underline">
-                  Tryb demo · Zaloguj się
-                </Link>
-              </>
-            )}
           </div>
         </div>
         <button

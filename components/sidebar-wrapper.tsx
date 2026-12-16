@@ -1,14 +1,18 @@
 "use client";
 
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import { usePathname } from "next/navigation";
+import {
+  useConvexAuth,
+  useMutation,
+  usePaginatedQuery,
+  useQuery,
+} from "convex/react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,6 +20,7 @@ import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { authClient } from "@/lib/auth-client";
+import { endDemoSession } from "@/lib/demo-mode";
 import {
   formatRelativeDue,
   localDateTimeToMs,
@@ -29,10 +34,18 @@ import { AppSidebar, MoreMenu } from "./app-sidebar";
 import { DashboardHeader } from "./dashboard-header";
 import { PortalAlerts } from "./portal-alerts";
 import { PortalModal, type PortalModalState } from "./portal-modal";
-import { addDays, navigation, type Entry } from "./portal-data";
+import {
+  addDays,
+  initialDemoNotifications,
+  navigation,
+  rooms,
+  tasks as demoTaskSeed,
+  type Entry,
+} from "./portal-data";
 import { PreferencesPanel, usePreferences } from "./portal-preferences";
 import { PortalSearch } from "./portal-search";
-import { panel, portal } from "./portal-styles";
+import { chip, panel, portal, primaryButton } from "./portal-styles";
+import { useDemoCalendarEvents } from "./use-calendar-events";
 
 export type PortalTask = {
   id: string;
@@ -57,8 +70,8 @@ export type PortalProfile = {
   email: string;
   role: "student" | "teacher" | "admin";
   faculty: string;
-  group: string;
-  studyYear: number;
+  group: string | null;
+  studyYear: number | null;
   hasProfile: boolean;
 };
 
@@ -71,14 +84,69 @@ export type PortalNotification = {
   isRead: boolean;
 };
 
-function usePortalState() {
+export type PortalAuthState =
+  | "loading"
+  | "unauthenticated"
+  | "sync_error"
+  | "missing_profile"
+  | "demo"
+  | "ready";
+
+type DemoTask = {
+  id: string;
+  title: string;
+  courseLabel: string;
+  dueDay?: string;
+  offsetDays?: number;
+  isCompleted: boolean;
+  isUrgent: boolean;
+};
+
+const initialDemoTasks: DemoTask[] = demoTaskSeed.map((task) => ({
+  id: task.id,
+  title: task.name,
+  courseLabel: task.course,
+  offsetDays: task.offsetDays,
+  isCompleted: false,
+  isUrgent: task.urgent,
+}));
+
+const demoProfile: PortalProfile = {
+  userId: "demo",
+  name: "Konto demo",
+  email: "",
+  role: "student",
+  faculty: "Wersja demonstracyjna",
+  group: null,
+  studyYear: null,
+  hasProfile: true,
+};
+
+// Wpisy demo nie mają identyfikatorów Convex: własne mają id, plan ma sourceId.
+function sameEntry(a: Entry, b: Entry) {
+  if (a === b) return true;
+  if (a.id || b.id) return a.id === b.id;
+  return (
+    a.sourceId !== undefined &&
+    a.sourceId === b.sourceId &&
+    a.day === b.day &&
+    a.start === b.start
+  );
+}
+
+const roleLabels = {
+  student: "Student",
+  teacher: "Prowadzący",
+  admin: "Administrator",
+} as const;
+
+function usePortalState(demoAllowed: boolean) {
   const { today, clock } = useLiveClock();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const { isAuthenticated: convexAuthenticated, isLoading: convexAuthLoading } =
     useConvexAuth();
 
-  const isLive = Boolean(session?.user) && convexAuthenticated;
-  const isDemo = !sessionPending && !convexAuthLoading && !session?.user;
+  const convexReady = Boolean(session?.user) && convexAuthenticated;
 
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const day = selectedDay ?? today;
@@ -87,23 +155,39 @@ function usePortalState() {
   const [modal, open] = useState<PortalModalState | null>(null);
   const [readNotices, setReadNotices] = useState<string[]>([]);
 
-  const profileQuery = useQuery(api.profiles.me, isLive ? {} : "skip");
-  const ensureProfileMutation = useMutation(api.profiles.ensureProfile);
-  const ensuredRef = useRef(false);
+  const profileQuery = useQuery(api.profiles.me, convexReady ? {} : "skip");
 
-  useEffect(() => {
-    if (
-      isLive &&
-      profileQuery &&
-      !profileQuery.hasProfile &&
-      !ensuredRef.current
-    ) {
-      ensuredRef.current = true;
-      void ensureProfileMutation({}).catch(() => {
-        ensuredRef.current = false;
-      });
+  const authState: PortalAuthState = useMemo(() => {
+    // Serwer dopuszcza demo tylko bez zweryfikowanej sesji i po jawnym wyborze.
+    if (demoAllowed && !session?.user) return "demo";
+    if (sessionPending) return "loading";
+    if (!session?.user) return "unauthenticated";
+    if (convexAuthLoading) return "loading";
+    if (!convexAuthenticated) return "sync_error";
+    if (profileQuery === undefined) return "loading";
+    if (profileQuery === null) return "sync_error";
+    if (!profileQuery.hasProfile || !profileQuery.role) {
+      return "missing_profile";
     }
-  }, [isLive, profileQuery, ensureProfileMutation]);
+    return "ready";
+  }, [
+    demoAllowed,
+    sessionPending,
+    session?.user,
+    convexAuthLoading,
+    convexAuthenticated,
+    profileQuery,
+  ]);
+
+  const isLive = authState === "ready";
+  const isDemo = authState === "demo";
+
+  const { events: demoEvents, setEvents: setDemoEvents } =
+    useDemoCalendarEvents(today);
+  const [demoTasks, setDemoTasks] = useState<DemoTask[]>(initialDemoTasks);
+  const [demoNotifications, setDemoNotifications] = useState(
+    initialDemoNotifications,
+  );
 
   const calendarRangeWindow = useMemo(() => {
     const fromDay = addDays(day, -45);
@@ -118,7 +202,13 @@ function usePortalState() {
     api.calendar.listRange,
     isLive ? calendarRangeWindow : "skip",
   );
-  const liveTasksQuery = useQuery(api.tasks.listMine, isLive ? {} : "skip");
+  const {
+    results: liveTasksResults,
+    status: tasksStatus,
+    loadMore: loadMoreTasksPage,
+  } = usePaginatedQuery(api.tasks.listMine, isLive ? {} : "skip", {
+    initialNumItems: 50,
+  });
   const liveCoursesQuery = useQuery(
     api.courses.listMyCourses,
     isLive ? {} : "skip",
@@ -150,6 +240,7 @@ function usePortalState() {
   );
 
   const events: Entry[] = useMemo(() => {
+    if (isDemo) return demoEvents;
     if (!liveEventsQuery) return [];
     return liveEventsQuery.map((ev) => ({
       convexId: ev._id,
@@ -170,11 +261,29 @@ function usePortalState() {
       eventType: ev.type,
       links: ev.linkedEventIds.map(String),
     }));
-  }, [liveEventsQuery]);
+  }, [isDemo, demoEvents, liveEventsQuery]);
 
   const portalTasks: PortalTask[] = useMemo(() => {
-    if (!liveTasksQuery) return [];
-    return liveTasksQuery.map((item) => ({
+    if (isDemo) {
+      return demoTasks
+        .map((item) => ({
+          item,
+          dueDay: item.dueDay ?? addDays(today, item.offsetDays ?? 0),
+        }))
+        .sort((a, b) => a.dueDay.localeCompare(b.dueDay))
+        .map(({ item, dueDay }) => ({
+          id: item.id,
+          title: item.title,
+          courseLabel: item.courseLabel,
+          dueLabel: formatRelativeDue(
+            localDateTimeToMs(dueDay, "23:59"),
+            today,
+          ),
+          isCompleted: item.isCompleted,
+          isUrgent: item.isUrgent,
+        }));
+    }
+    return liveTasksResults.map((item) => ({
       id: item._id,
       convexId: item._id,
       title: item.title,
@@ -183,9 +292,17 @@ function usePortalState() {
       isCompleted: item.isCompleted,
       isUrgent: item.isUrgent,
     }));
-  }, [today, liveTasksQuery]);
+  }, [isDemo, demoTasks, today, liveTasksResults]);
 
   const courseShortcuts: PortalCourseShortcut[] = useMemo(() => {
+    if (isDemo) {
+      return rooms.slice(0, 5).map((room, index) => ({
+        id: `demo-room-${index}`,
+        shortName: room.short,
+        iconKey: "iconKey" in room ? room.iconKey : "book",
+        href: `/courses?room=${index}`,
+      }));
+    }
     if (!liveCoursesQuery) return [];
     return liveCoursesQuery.courses.slice(0, 5).map((course) => ({
       id: course._id,
@@ -193,9 +310,10 @@ function usePortalState() {
       iconKey: course.icon,
       href: `/courses?room=${course._id}`,
     }));
-  }, [liveCoursesQuery]);
+  }, [isDemo, liveCoursesQuery]);
 
   const notifications: PortalNotification[] = useMemo(() => {
+    if (isDemo) return demoNotifications;
     if (!liveNotificationsQuery) return [];
     return liveNotificationsQuery.map((item) => ({
       id: item._id,
@@ -205,10 +323,22 @@ function usePortalState() {
       href: item.href,
       isRead: item.isRead,
     }));
-  }, [liveNotificationsQuery]);
+  }, [isDemo, demoNotifications, liveNotificationsQuery]);
 
-  const unreadMessageCount = liveUnreadQuery?.messages ?? 0;
-  const unreadTotalCount = liveUnreadQuery?.total ?? 0;
+  const unreadMessageCount = isDemo
+    ? demoNotifications.filter(
+        (item) => !item.isRead && item.type === "new_message",
+      ).length
+    : (liveUnreadQuery?.messages ?? 0);
+  const unreadTotalCount = isDemo
+    ? demoNotifications.filter((item) => !item.isRead).length
+    : (liveUnreadQuery?.total ?? 0);
+
+  function assertLiveSession() {
+    if (!isLive) {
+      throw new Error("Brak aktywnej zsynchronizowanej sesji.");
+    }
+  }
 
   async function createEvent(input: {
     name: string;
@@ -217,6 +347,23 @@ function usePortalState() {
     end: string;
     detail?: string;
   }) {
+    if (isDemo) {
+      setDemoEvents((previous) => [
+        ...previous,
+        {
+          id: crypto.randomUUID(),
+          day: input.day,
+          start: input.start,
+          end: input.end,
+          name: input.name.trim(),
+          detail: input.detail?.trim() || "Własne wydarzenie",
+          isPersonal: true,
+          canEdit: true,
+        },
+      ]);
+      return;
+    }
+    assertLiveSession();
     await createPersonalEventMutation({
       title: input.name.trim(),
       description: input.detail?.trim() || "Własne wydarzenie",
@@ -230,6 +377,23 @@ function usePortalState() {
     entry: Entry,
     patch: { name?: string; day: string; start: string; end: string },
   ) {
+    if (isDemo) {
+      setDemoEvents((previous) =>
+        previous.map((item) =>
+          sameEntry(item, entry)
+            ? {
+                ...item,
+                name: patch.name?.trim() || item.name,
+                day: patch.day,
+                start: patch.start,
+                end: patch.end,
+              }
+            : item,
+        ),
+      );
+      return;
+    }
+    assertLiveSession();
     if (!entry.convexId) return;
     if (entry.canEdit === false) {
       toast.error("Nie masz uprawnień do edycji tego wydarzenia.");
@@ -244,6 +408,13 @@ function usePortalState() {
   }
 
   async function removeEvent(entry: Entry) {
+    if (isDemo) {
+      setDemoEvents((previous) =>
+        previous.filter((item) => !sameEntry(item, entry)),
+      );
+      return;
+    }
+    assertLiveSession();
     if (!entry.convexId) return;
     if (entry.canEdit === false) {
       toast.error("Nie możesz usunąć wydarzenia prowadzącego.");
@@ -255,6 +426,15 @@ function usePortalState() {
   }
 
   async function updateEventLinks(entry: Entry, links: string[]) {
+    if (isDemo) {
+      setDemoEvents((previous) =>
+        previous.map((item) =>
+          sameEntry(item, entry) ? { ...item, links } : item,
+        ),
+      );
+      return;
+    }
+    assertLiveSession();
     if (!entry.convexId) return;
     await linkEventsMutation({
       eventId: entry.convexId as Id<"calendarEvents">,
@@ -263,6 +443,17 @@ function usePortalState() {
   }
 
   async function toggleTask(task: PortalTask) {
+    if (isDemo) {
+      setDemoTasks((previous) =>
+        previous.map((item) =>
+          item.id === task.id
+            ? { ...item, isCompleted: !item.isCompleted }
+            : item,
+        ),
+      );
+      return;
+    }
+    assertLiveSession();
     if (!task.convexId) return;
     await toggleTaskMutation({ taskId: task.convexId });
   }
@@ -273,6 +464,21 @@ function usePortalState() {
     dueDay: string;
     isUrgent?: boolean;
   }) {
+    if (isDemo) {
+      setDemoTasks((previous) => [
+        ...previous,
+        {
+          id: crypto.randomUUID(),
+          title: input.title.trim(),
+          courseLabel: input.courseLabel?.trim() || "Osobiste",
+          dueDay: input.dueDay,
+          isCompleted: false,
+          isUrgent: Boolean(input.isUrgent),
+        },
+      ]);
+      return;
+    }
+    assertLiveSession();
     const dueMs = localDateTimeToMs(input.dueDay, "23:59");
     await createTaskMutation({
       title: input.title.trim(),
@@ -283,17 +489,40 @@ function usePortalState() {
   }
 
   async function removeTask(task: PortalTask) {
+    if (isDemo) {
+      setDemoTasks((previous) =>
+        previous.filter((item) => item.id !== task.id),
+      );
+      return;
+    }
+    assertLiveSession();
     if (!task.convexId) return;
     await removeTaskMutation({ taskId: task.convexId });
   }
 
   async function markNotificationRead(item: PortalNotification) {
+    if (isDemo) {
+      setDemoNotifications((previous) =>
+        previous.map((notice) =>
+          notice.id === item.id ? { ...notice, isRead: true } : notice,
+        ),
+      );
+      return;
+    }
+    assertLiveSession();
     if (item.isRead) return;
     if (!item.convexId) return;
     await markNotificationReadMutation({ notificationId: item.convexId });
   }
 
   async function markAllNotificationsRead() {
+    if (isDemo) {
+      setDemoNotifications((previous) =>
+        previous.map((notice) => ({ ...notice, isRead: true })),
+      );
+      return;
+    }
+    assertLiveSession();
     await markAllNotificationsReadMutation({});
   }
 
@@ -323,25 +552,27 @@ function usePortalState() {
     [],
   );
 
-  const profile: PortalProfile | null = profileQuery
-    ? {
-        userId: profileQuery.userId,
-        name: profileQuery.name,
-        email: profileQuery.email,
-        role: profileQuery.role,
-        faculty: profileQuery.faculty,
-        group: profileQuery.group,
-        studyYear: profileQuery.studyYear,
-        hasProfile: profileQuery.hasProfile,
-      }
-    : null;
+  const profile: PortalProfile | null = isDemo
+    ? demoProfile
+    : profileQuery && profileQuery.hasProfile && profileQuery.role
+      ? {
+          userId: profileQuery.userId,
+          name: profileQuery.name,
+          email: profileQuery.email,
+          role: profileQuery.role,
+          faculty: profileQuery.faculty ?? "",
+          group: profileQuery.group,
+          studyYear: profileQuery.studyYear,
+          hasProfile: true,
+        }
+      : null;
 
   return {
     today,
     clock,
+    authState,
     isLive,
     isDemo,
-    profilePending: profileQuery === undefined,
     profile,
     events,
     createEvent,
@@ -349,6 +580,8 @@ function usePortalState() {
     removeEvent,
     updateEventLinks,
     tasks: portalTasks,
+    canLoadMoreTasks: tasksStatus === "CanLoadMore",
+    loadMoreTasks: () => loadMoreTasksPage(50),
     toggleTask,
     createTask,
     removeTask,
@@ -366,8 +599,7 @@ function usePortalState() {
     open,
     customize,
     notice,
-    sessionPending:
-      sessionPending || (Boolean(session?.user) && convexAuthLoading),
+    sessionPending: authState === "loading",
     user: session?.user,
   };
 }
@@ -382,16 +614,20 @@ export function usePortal() {
 export default function SidebarWrapper({
   children,
   initialPreferences = defaultPreferences,
+  demo = false,
 }: {
   children: ReactNode;
   initialPreferences?: Preferences;
+  demo?: boolean;
 }) {
   const path = usePathname();
-  const state = usePortalState();
-  const { open, modal, customize, user, profile, isDemo } = state;
+  const router = useRouter();
+  const state = usePortalState(demo);
+  const { open, modal, customize, user, profile, authState } = state;
   const preferences = usePreferences(initialPreferences);
   const { prefs, style, change } = preferences;
   const [studioEl, setStudioEl] = useState<HTMLDivElement | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   const toggle = useCallback(
     () => change({ wide: !prefs.wide }),
@@ -438,32 +674,76 @@ export default function SidebarWrapper({
   }, [modal, search, toggle]);
 
   useEffect(() => {
-    if (isDemo) window.location.replace("/login");
-  }, [isDemo]);
+    if (authState === "unauthenticated") {
+      window.location.replace("/login");
+    }
+  }, [authState]);
 
-  if (!state.isLive || !profile) {
-    const pending =
-      state.sessionPending || (state.isLive && state.profilePending);
+  async function handleEmergencySignOut() {
+    setSigningOut(true);
+    try {
+      await authClient.signOut();
+    } finally {
+      window.location.replace("/login");
+    }
+  }
+
+  if (!(authState === "ready" || authState === "demo") || !profile) {
     return (
       <main
         id="studio"
-        className={cn(portal, "grid min-h-dvh place-items-center")}
+        className={cn(portal, "grid min-h-dvh place-items-center px-4")}
         style={style}
         data-light={prefs.light}
         data-wall={prefs.wall}
       >
-        <section className={cn(panel, "p-6 text-center")} role="status">
-          {pending || isDemo ? (
+        <section
+          className={cn(panel, "max-w-md p-6 text-center")}
+          role="status"
+        >
+          {authState === "loading" || authState === "unauthenticated" ? (
             "Sprawdzanie sesji…"
+          ) : authState === "missing_profile" ? (
+            <>
+              <h1 className="text-lg font-semibold">Brak profilu konta</h1>
+              <p className="mt-2 text-sm text-dim">
+                Twoje konto nie ma jeszcze skonfigurowanego profilu w portalu.
+                Skontaktuj się z administratorem uczelni.
+              </p>
+              <div className="mt-4 flex justify-center gap-2">
+                <button
+                  className={primaryButton}
+                  disabled={signingOut}
+                  onClick={() => void handleEmergencySignOut()}
+                >
+                  {signingOut ? "Wylogowywanie…" : "Wyloguj się"}
+                </button>
+              </div>
+            </>
           ) : (
             <>
-              <p>Nie udało się potwierdzić sesji.</p>
-              <button
-                className="mt-4 text-accent"
-                onClick={() => window.location.reload()}
-              >
-                Spróbuj ponownie
-              </button>
+              <h1 className="text-lg font-semibold">
+                Błąd synchronizacji sesji
+              </h1>
+              <p className="mt-2 text-sm text-dim">
+                Nie udało się potwierdzić połączenia z bazą danych portalu.
+                Zmiany nie będą zapisywane do czasu odzyskania sesji.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button
+                  className={primaryButton}
+                  onClick={() => window.location.reload()}
+                >
+                  Spróbuj ponownie
+                </button>
+                <button
+                  className={chip}
+                  disabled={signingOut}
+                  onClick={() => void handleEmergencySignOut()}
+                >
+                  {signingOut ? "Wylogowywanie…" : "Wyloguj się"}
+                </button>
+              </div>
             </>
           )}
         </section>
@@ -472,9 +752,10 @@ export default function SidebarWrapper({
   }
 
   const displayName = profile.name || user?.name || "Użytkownik";
-  const subtitle = [profile.faculty.replace("Wydział ", ""), profile.group]
-    .filter(Boolean)
-    .join(" · ");
+  const subtitle =
+    [profile.faculty.replace(/^Wydział\s+/, ""), profile.group]
+      .filter(Boolean)
+      .join(" · ") || roleLabels[profile.role];
 
   const isCalendar = path === "/calendar";
 
@@ -527,6 +808,27 @@ export default function SidebarWrapper({
                 toggleTheme={() => change({ light: !prefs.light })}
                 customize={customize}
               />
+              {authState === "demo" && (
+                <div
+                  role="note"
+                  className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-[18px] border border-edge bg-active px-4 py-2.5 text-[13px]"
+                >
+                  <span>
+                    <b className="font-[650] text-accent">Tryb demo.</b> Dane
+                    przykładowe, zmiany zostają tylko w tej przeglądarce.
+                  </span>
+                  <button
+                    className={cn(chip, "px-3 py-1.5 text-xs")}
+                    onClick={() => {
+                      endDemoSession();
+                      router.replace("/login");
+                      router.refresh();
+                    }}
+                  >
+                    Zaloguj się
+                  </button>
+                </div>
+              )}
               <div
                 key={path}
                 className={cn(

@@ -11,7 +11,7 @@ export default defineSchema({
       v.literal("teacher"),
       v.literal("admin"),
     ),
-    dateOfBirth: v.number(),
+    dateOfBirth: v.optional(v.number()),
     faculty: v.string(),
     group: v.optional(v.string()),
     studyYear: v.optional(v.number()),
@@ -23,17 +23,22 @@ export default defineSchema({
 
   conversations: defineTable({
     title: v.optional(v.string()),
+    directKey: v.optional(v.string()),
     lastMessageAt: v.optional(v.number()),
     lastMessagePreview: v.optional(v.string()),
-  }).index("by_lastMessageAt", ["lastMessageAt"]),
+  })
+    .index("by_lastMessageAt", ["lastMessageAt"])
+    .index("by_directKey", ["directKey"]),
 
   conversationMembers: defineTable({
     conversationId: v.id("conversations"),
     userId: v.string(), // Better Auth user ID
     lastReadAt: v.optional(v.number()),
+    lastMessageAt: v.optional(v.number()),
   })
     .index("by_conversationId", ["conversationId"])
     .index("by_userId", ["userId"])
+    .index("by_userId_and_lastMessageAt", ["userId", "lastMessageAt"])
     .index("by_conversationId_and_userId", ["conversationId", "userId"]),
 
   messages: defineTable({
@@ -157,7 +162,12 @@ export default defineSchema({
   })
     .index("by_courseId", ["courseId"])
     .index("by_studentId", ["studentId"])
-    .index("by_courseId_and_studentId", ["courseId", "studentId"]),
+    .index("by_courseId_and_studentId", ["courseId", "studentId"])
+    .index("by_courseId_and_studentId_and_title", [
+      "courseId",
+      "studentId",
+      "title",
+    ]),
 
   forumPosts: defineTable({
     userId: v.string(), // Better Auth user ID
@@ -170,11 +180,12 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_parentPostId", ["parentPostId"])
+    .index("by_courseId_and_parentPostId", ["courseId", "parentPostId"])
     .index("by_userId", ["userId"])
     .index("by_courseId", ["courseId"])
     .searchIndex("search_title", {
       searchField: "title",
-      filterFields: ["courseId"],
+      filterFields: ["courseId", "parentPostId"],
     }),
 
   calendarEvents: defineTable({
@@ -217,5 +228,10 @@ export default defineSchema({
     isUrgent: v.boolean(),
   })
     .index("by_userId_and_dueDate", ["userId", "dueDate"])
-    .index("by_userId_and_isCompleted", ["userId", "isCompleted"]),
+    .index("by_userId_and_isCompleted", ["userId", "isCompleted"])
+    .index("by_userId_and_isCompleted_and_dueDate", [
+      "userId",
+      "isCompleted",
+      "dueDate",
+    ]),
 });

@@ -9,7 +9,7 @@ import { field, row } from "./portal-styles";
 import { usePortal } from "./sidebar-wrapper";
 
 export function PortalSearch() {
-  const { events, setDay, isLive } = usePortal();
+  const { events, setDay, isLive, isDemo } = usePortal();
   const [query, setQuery] = useState("");
   const term = query.trim();
   const remoteResults = useQuery(
@@ -19,13 +19,12 @@ export function PortalSearch() {
 
   const localItems: { label: string; href: string; day?: string }[] = [
     ...navigation,
-    ...(!isLive
+    ...(isDemo
       ? [
           ...rooms.flatMap((room, index) =>
-            [room.name, ...room.files.map((file) => file.name)].map((label) => ({
-              label,
-              href: `/courses?room=${index}`,
-            })),
+            [room.name, ...room.files.map((file) => file.name)].map(
+              (label) => ({ label, href: `/courses?room=${index}` }),
+            ),
           ),
           ...news.map(({ title: label }, index) => ({
             label,

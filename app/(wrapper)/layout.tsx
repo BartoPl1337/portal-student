@@ -11,13 +11,16 @@ export default async function PortalLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  await requirePortalSession();
+  const mode = await requirePortalSession();
   const cookieStore = await cookies();
   const initialPreferences = parsePreferencesCookie(
     cookieStore.get(preferencesCookieName)?.value,
   );
   return (
-    <SidebarWrapper initialPreferences={initialPreferences}>
+    <SidebarWrapper
+      initialPreferences={initialPreferences}
+      demo={mode === "demo"}
+    >
       {children}
     </SidebarWrapper>
   );

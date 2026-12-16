@@ -1,7 +1,9 @@
 import { v } from "convex/values";
 import { components } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
-import { DEFAULT_FACULTY, DEFAULT_GROUP } from "./lib/auth";
+
+const DEMO_FACULTY = "Wydział Matematyki i Informatyki";
+const DEMO_GROUP = "Grupa 2";
 
 const courses = [
   {
@@ -70,6 +72,7 @@ const courses = [
 // npx convex run seed:populate
 export const populate = internalMutation({
   args: {},
+  returns: v.string(),
   handler: async (ctx) => {
     const now = Date.now();
     const adapter = components.betterAuth.adapter;
@@ -122,8 +125,8 @@ export const populate = internalMutation({
           i % 12,
           12,
         ),
-        faculty: DEFAULT_FACULTY,
-        group: person.role === "student" ? DEFAULT_GROUP : undefined,
+        faculty: DEMO_FACULTY,
+        group: person.role === "student" ? DEMO_GROUP : undefined,
         studyYear: person.role === "student" ? 3 : undefined,
       });
     }
@@ -162,7 +165,7 @@ export const populate = internalMutation({
         shortName: course.shortName,
         icon: course.icon,
         tone: course.tone,
-        group: DEFAULT_GROUP,
+        group: DEMO_GROUP,
         description: course.description,
         startDate: today - 60 * day,
         endDate: today + 60 * day,
@@ -258,6 +261,7 @@ export const populate = internalMutation({
         "Pasuje, zarezerwuję stolik.",
       ];
       const conversationId = await ctx.db.insert("conversations", {
+        directKey: [...[students[3], students[i]]].sort().join(":"),
         lastMessageAt: now - (courses.length - i) * 600000,
         lastMessagePreview: messages[messages.length - 1],
       });
@@ -267,6 +271,7 @@ export const populate = internalMutation({
           conversationId,
           userId,
           lastReadAt: userId === pair[0] ? now : 0,
+          lastMessageAt: now - (courses.length - i) * 600000,
         });
       }
       for (const [j, content] of messages.entries()) {
@@ -292,6 +297,7 @@ export const populate = internalMutation({
 // npx convex run seed:attachUserByEmail '{"email":"test@student.pl"}'
 export const attachUserByEmail = internalMutation({
   args: { email: v.string() },
+  returns: v.string(),
   handler: async (ctx, args) => {
     const authUser = (await ctx.runQuery(
       components.betterAuth.adapter.findOne,

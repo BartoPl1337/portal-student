@@ -1,24 +1,15 @@
 "use client";
 
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
-import { ArrowLeft, MessageSquarePlus, Send } from "lucide-react";
+import { ArrowLeft, MessageSquarePlus, Search, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatTimestamp } from "@/lib/date-time";
 import { cn } from "@/lib/utils";
-import {
-  initialDemoConversations,
-  type DemoConversation,
-} from "./portal-data";
-import {
-  chip,
-  field,
-  heading,
-  primaryButton,
-  row,
-} from "./portal-styles";
+import { initialDemoConversations, type DemoConversation } from "./portal-data";
+import { chip, field, heading, primaryButton, row } from "./portal-styles";
 import { usePortal } from "./sidebar-wrapper";
 
 function NewConversationModal({
@@ -26,58 +17,109 @@ function NewConversationModal({
 }: {
   onSelect: (conversationId: Id<"conversations">) => void;
 }) {
-  const contacts = useQuery(api.messages.listContacts, {});
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.messages.listContacts,
+    {},
+    { initialNumItems: 30 },
+  );
   const startConversation = useMutation(api.messages.startConversation);
+  const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  if (!contacts) {
-    return <p className="text-sm text-dim">Wczytywanie kontaktów…</p>;
-  }
-  if (!contacts.length) {
-    return <p className="text-sm text-dim">Brak innych użytkowników w bazie.</p>;
-  }
+  const term = search.trim().toLocaleLowerCase("pl-PL");
+  const filtered = results.filter(
+    (contact) =>
+      !term ||
+      `${contact.name} ${contact.faculty}`
+        .toLocaleLowerCase("pl-PL")
+        .includes(term),
+  );
 
   return (
-    <div className="flex flex-col">
-      {contacts.map((contact) => (
+    <div className="flex flex-col gap-3">
+      <label className="flex items-center gap-2 rounded-xl border border-rule bg-hover px-3 focus-within:border-accent">
+        <Search className="size-4 text-dim" />
+        <input
+          autoFocus
+          type="search"
+          aria-label="Szukaj kontaktu"
+          placeholder="Szukaj użytkownika…"
+          className="min-w-0 flex-1 py-2 text-sm text-ink placeholder:text-dim"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
+      {status === "LoadingFirstPage" ? (
+        <p className="text-sm text-dim">Wczytywanie kontaktów…</p>
+      ) : !filtered.length ? (
+        <p className="text-sm text-dim">Brak innych użytkowników w bazie.</p>
+      ) : (
+        <div className="flex max-h-[340px] flex-col overflow-y-auto [scrollbar-width:thin]">
+          {filtered.map((contact) => (
+            <button
+              key={contact.userId}
+              disabled={busyId !== null}
+              className={row}
+              onClick={async () => {
+                setBusyId(contact.userId);
+                try {
+                  const id = await startConversation({
+                    otherUserId: contact.userId,
+                  });
+                  onSelect(id);
+                } catch {
+                  toast.error("Nie udało się rozpocząć rozmowy.");
+                } finally {
+                  setBusyId(null);
+                }
+              }}
+            >
+              <span className="min-w-0 flex-1">
+                <b>{contact.name}</b>
+                <small>
+                  {[
+                    contact.role === "teacher"
+                      ? "Prowadzący"
+                      : contact.role === "admin"
+                        ? "Administrator"
+                        : "Student",
+                    contact.faculty || null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {status === "CanLoadMore" && (
         <button
-          key={contact.userId}
-          disabled={busyId !== null}
-          className={row}
-          onClick={async () => {
-            setBusyId(contact.userId);
-            try {
-              const id = await startConversation({
-                otherUserId: contact.userId,
-              });
-              onSelect(id);
-            } catch {
-              toast.error("Nie udało się rozpocząć rozmowy.");
-            } finally {
-              setBusyId(null);
-            }
-          }}
+          className={cn(chip, "mx-auto px-3 py-1.5 text-xs")}
+          onClick={() => loadMore(30)}
         >
-          <span className="min-w-0 flex-1">
-            <b>{contact.name}</b>
-            <small>
-              {contact.role === "teacher"
-                ? "Prowadzący"
-                : contact.role === "admin"
-                  ? "Administrator"
-                  : "Student"}{" "}
-              · {contact.faculty}
-            </small>
-          </span>
+          Załaduj więcej kontaktów
         </button>
-      ))}
+      )}
     </div>
   );
 }
 
-function LiveMessagesView({ initialConversation }: { initialConversation?: string }) {
+function LiveMessagesView({
+  initialConversation,
+}: {
+  initialConversation?: string;
+}) {
   const { open } = usePortal();
-  const conversations = useQuery(api.messages.listConversations, {});
+  const {
+    results: conversations,
+    status: conversationsStatus,
+    loadMore: loadMoreConversations,
+  } = usePaginatedQuery(
+    api.messages.listConversations,
+    {},
+    { initialNumItems: 30 },
+  );
   const markRead = useMutation(api.messages.markConversationRead);
   const sendMessage = useMutation(api.messages.sendMessage);
 
@@ -87,9 +129,16 @@ function LiveMessagesView({ initialConversation }: { initialConversation?: strin
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
 
+  const inLoadedList = conversations.find((c) => c._id === selectedId);
+  const fetchedSelected = useQuery(
+    api.messages.getConversation,
+    selectedId && !inLoadedList ? { conversationId: selectedId } : "skip",
+  );
+
   const activeConversation =
-    conversations?.find((c) => c._id === selectedId) ??
-    (selectedId === null ? conversations?.[0] : undefined);
+    inLoadedList ??
+    fetchedSelected ??
+    (selectedId === null ? conversations[0] : undefined);
   const activeId = activeConversation?._id ?? null;
 
   const { results, status, loadMore } = usePaginatedQuery(
@@ -145,9 +194,9 @@ function LiveMessagesView({ initialConversation }: { initialConversation?: strin
         </button>
       </div>
 
-      {!conversations ? (
+      {conversationsStatus === "LoadingFirstPage" ? (
         <p className="py-4 text-dim">Wczytywanie rozmów…</p>
-      ) : !conversations.length ? (
+      ) : !conversations.length && !activeConversation ? (
         <p className="py-4 text-dim">
           Nie masz jeszcze żadnych rozmów. Kliknij „Nowa rozmowa”, aby napisać
           wiadomość.
@@ -156,7 +205,7 @@ function LiveMessagesView({ initialConversation }: { initialConversation?: strin
         <div className="grid min-h-[460px] grid-cols-[minmax(220px,290px)_1fr] gap-4 mobile:block">
           <div
             className={cn(
-              "rounded-[20px] border border-rule bg-hover p-2",
+              "flex flex-col rounded-[20px] border border-rule bg-hover p-2",
               selectedId && "mobile:hidden",
             )}
           >
@@ -185,6 +234,14 @@ function LiveMessagesView({ initialConversation }: { initialConversation?: strin
                 </span>
               </button>
             ))}
+            {conversationsStatus === "CanLoadMore" && (
+              <button
+                className={cn(chip, "mx-auto mt-2 px-3 py-1.5 text-xs")}
+                onClick={() => loadMoreConversations(30)}
+              >
+                Załaduj starsze rozmowy
+              </button>
+            )}
           </div>
 
           {activeConversation && (
@@ -328,10 +385,17 @@ function DemoMessagesView() {
 
   return (
     <>
-      <div className={cn(heading, "flex flex-wrap items-center justify-between gap-2")}>
+      <div
+        className={cn(
+          heading,
+          "flex flex-wrap items-center justify-between gap-2",
+        )}
+      >
         <div>
           <h1>Wiadomości</h1>
-          <small>Tryb demo · rozmowy przykładowe (zmiany lokalne w sesji)</small>
+          <small>
+            Tryb demo · rozmowy przykładowe (zmiany lokalne w sesji)
+          </small>
         </div>
       </div>
 
@@ -454,8 +518,9 @@ export function MessagesView({
 }: {
   initialConversation?: string;
 }) {
-  const { isLive, sessionPending } = usePortal();
-  if (sessionPending) {
+  const { isLive, isDemo } = usePortal();
+  if (isDemo) return <DemoMessagesView />;
+  if (!isLive) {
     return (
       <>
         <h1 className={heading}>Wiadomości</h1>
@@ -463,8 +528,5 @@ export function MessagesView({
       </>
     );
   }
-  if (isLive) {
-    return <LiveMessagesView initialConversation={initialConversation} />;
-  }
-  return <DemoMessagesView />;
+  return <LiveMessagesView initialConversation={initialConversation} />;
 }

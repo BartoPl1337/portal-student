@@ -1,23 +1,50 @@
+import {
+  paginationOptsValidator,
+  paginationResultValidator,
+} from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import {
-  getEffectiveRole,
-  requireAuth,
   requireCourseMember,
   requireOwner,
+  requireProfile,
 } from "./lib/auth";
 
+const taskItemValidator = v.object({
+  _id: v.id("userTasks"),
+  title: v.string(),
+  courseId: v.union(v.id("courses"), v.null()),
+  courseLabel: v.string(),
+  dueDate: v.number(),
+  isCompleted: v.boolean(),
+  isUrgent: v.boolean(),
+});
+
 export const listMine = query({
-  args: {},
-  handler: async (ctx) => {
-    const user = await requireAuth(ctx);
-    const tasks = await ctx.db
-      .query("userTasks")
-      .withIndex("by_userId_and_dueDate", (q) => q.eq("userId", user._id))
-      .take(100);
+  args: {
+    paginationOpts: paginationOptsValidator,
+    isCompleted: v.optional(v.boolean()),
+  },
+  returns: paginationResultValidator(taskItemValidator),
+  handler: async (ctx, args) => {
+    const { user } = await requireProfile(ctx);
+    const pageResult =
+      args.isCompleted !== undefined
+        ? await ctx.db
+            .query("userTasks")
+            .withIndex("by_userId_and_isCompleted_and_dueDate", (q) =>
+              q.eq("userId", user._id).eq("isCompleted", args.isCompleted!),
+            )
+            .paginate(args.paginationOpts)
+        : await ctx.db
+            .query("userTasks")
+            .withIndex("by_userId_and_dueDate", (q) => q.eq("userId", user._id))
+            .paginate(args.paginationOpts);
 
     const courseIds = new Set(
-      tasks.map((task) => task.courseId).filter((id) => id !== undefined),
+      pageResult.page
+        .map((task) => task.courseId)
+        .filter((id) => id !== undefined),
     );
     const courses = await Promise.all(
       Array.from(courseIds).map((id) => ctx.db.get(id)),
@@ -28,18 +55,21 @@ export const listMine = query({
         .map((course) => [course._id, course.shortName ?? course.name]),
     );
 
-    return tasks.map((task) => ({
-      _id: task._id,
-      title: task.title,
-      courseId: task.courseId ?? null,
-      courseLabel:
-        task.courseLabel ??
-        (task.courseId ? courseNames.get(task.courseId) : null) ??
-        "Osobiste",
-      dueDate: task.dueDate,
-      isCompleted: task.isCompleted,
-      isUrgent: task.isUrgent,
-    }));
+    return {
+      ...pageResult,
+      page: pageResult.page.map((task) => ({
+        _id: task._id,
+        title: task.title,
+        courseId: task.courseId ?? null,
+        courseLabel:
+          task.courseLabel ??
+          (task.courseId ? courseNames.get(task.courseId) : null) ??
+          "Osobiste",
+        dueDate: task.dueDate,
+        isCompleted: task.isCompleted,
+        isUrgent: task.isUrgent,
+      })),
+    };
   },
 });
 
@@ -51,8 +81,9 @@ export const create = mutation({
     courseLabel: v.optional(v.string()),
     isUrgent: v.optional(v.boolean()),
   },
+  returns: v.id("userTasks"),
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
+    const { user } = await requireProfile(ctx);
     const title = args.title.trim();
     if (!title || title.length > 100) {
       throw new ConvexError({
@@ -83,9 +114,9 @@ export const toggleCompleted = mutation({
   args: {
     taskId: v.id("userTasks"),
   },
+  returns: v.boolean(),
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
-    const role = await getEffectiveRole(ctx, user._id);
+    const { user, role } = await requireProfile(ctx);
     const task = requireOwner(
       await ctx.db.get(args.taskId),
       user._id,
@@ -102,9 +133,9 @@ export const remove = mutation({
   args: {
     taskId: v.id("userTasks"),
   },
+  returns: v.null(),
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
-    const role = await getEffectiveRole(ctx, user._id);
+    const { user, role } = await requireProfile(ctx);
     requireOwner(await ctx.db.get(args.taskId), user._id, "userId", role, false);
     await ctx.db.delete(args.taskId);
     return null;

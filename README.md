@@ -9,20 +9,26 @@ This project aims to simulate a real university platform that helps students org
 
 ## Local development
 
-Use Bun with the committed lockfile. Portal pages require an active Better Auth session. Configure the two public Convex URLs in Next.js as shown in `.env.example`. On the local Convex deployment, set `SITE_URL` to the exact frontend origin (usually `http://localhost:3000`) and use a separate random `BETTER_AUTH_SECRET` of at least 32 characters.
+Use Bun with the committed lockfile. Access to live data requires an active Better Auth session and an assigned `userProfiles` record. Configure the two public Convex URLs in Next.js as shown in `.env.example`. On the Convex deployment, set `SITE_URL` to the exact frontend origin (usually `http://localhost:3000` locally) and set `BETTER_AUTH_SECRET` to a random secret of at least 32 characters (short or placeholder secrets are rejected).
 
 ```sh
 bun install --frozen-lockfile
 bun run dev
 ```
 
-Only an operator can provision an account via the internal `users:createUserWithProfile` mutation (also available as `admin:createUser`). Provide `name`, `email`, a unique `password`, and the intended `role`. Accounts start with no course memberships. A course manager must enroll each student explicitly.
+Public sign-up is disabled and login endpoints use distributed database-backed Better Auth rate limiting (`429 Too Many Requests` after 5 attempts per 60 s per IP). Accounts can be provisioned by administrators in the `/profile` RBAC panel (`users:createAccountByAdmin`) or by an operator via the internal `users:createUserWithProfile` mutation (also exported as `admin:createUser`). New accounts start with zero course memberships and no fictitious personal defaults; teachers or administrators enroll students explicitly from the course room UI.
+
+On `/login`, select **Przeglądaj wersję demo** to browse the portal without signing in. Demo changes stay in the browser. The demo cookie lasts 24 hours and grants no access to private files or live data. A verified session takes precedence. Demo mode is available by default in all builds. Set `NEXT_PUBLIC_DEMO_MODE=false` before building to disable it.
 
 For isolated development data, `seed:populate` creates sample courses. The optional internal `seed:attachUserByEmail` helper only enrolls the specified account in courses marked as demo. Existing unmarked courses require explicit enrollment.
 
-Uploads go to the authenticated Convex HTTP endpoint. Downloads use the portal's `/api/files` route and recheck permissions. Before release, review legacy enrollments, file references and any previously issued direct Storage URLs. Changing the application does not revoke old URLs.
+Uploads go to the authenticated Convex HTTP endpoint (`POST /files`). Downloads (course materials, personal files, and private avatars) use the portal's `/api/files` route and recheck permissions on every request. Security headers (including CSP tailored to Next.js + Convex and production HSTS) are configured in `next.config.ts` and `proxy.ts`.
 
-Verify the project with:
+## Deployment, backups, monitoring, and rollback
+
+Full operational procedures — including backend-before-frontend deployment order, `npx convex export` backup schedule, isolated restore drill steps, error/log monitoring, and rollback procedures — are documented in [docs/operations.md](./docs/operations.md).
+
+Verify the project locally before release with:
 
 ```sh
 bun run lint
@@ -33,7 +39,7 @@ bun run build
 bun run test:routes
 ```
 
-The production build uses Webpack. The route checks start and stop a local server for that build. Login tests use Better Auth with an in-memory Convex backend.
+The production build uses Webpack. The route checks start and stop a local server for that build and verify route protection plus CSP/HSTS security headers. Login and rate-limiting tests use Better Auth with an in-memory Convex backend.
 
 ## 📌 Project Overview
 
