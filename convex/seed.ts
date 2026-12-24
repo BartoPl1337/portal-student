@@ -12,6 +12,12 @@ const courses = [
       ["stacks", "Stosy i kolejki"],
     ],
     event: "Kolokwium z algorytmów",
+    location: "2.04",
+    assessment: {
+      title: "Zestaw 4",
+      grade: 4.5,
+      comment: "Doprecyzuj złożoność pamięciową.",
+    },
     type: "exam",
     content:
       "W sali 2.04 rozwiążemy zadania z sortowania i analizy złożoności. Można korzystać z jednej kartki A4 z notatkami.",
@@ -23,6 +29,8 @@ const courses = [
     description: "Modelowanie relacji, język SQL i projektowanie schematów.",
     files: [["project-2", "Projekt nr 2"]],
     event: "Oddanie projektu nr 2",
+    location: undefined,
+    assessment: { title: "Projekt nr 1", grade: 5 },
     type: "assignment",
     content:
       "Do projektu dołączcie diagram relacji oraz skrypt SQL z przykładowymi danymi.",
@@ -34,6 +42,8 @@ const courses = [
     description: "Granice, pochodne i rachunek całkowy.",
     files: [["integrals", "Całki"]],
     event: "Wykład o całkowaniu przez części",
+    location: "Aula B",
+    assessment: { title: "Kolokwium nr 1", grade: 4 },
     type: "lecture",
     content:
       "Spotykamy się w auli B. Przed zajęciami powtórzcie wzory na pochodne iloczynu.",
@@ -43,6 +53,7 @@ const courses = [
 ] as const;
 
 // npx convex run seed:populate
+// Optional dev-only Better Auth hashes enable logins for Anna and Ola.
 export const populate = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -60,18 +71,18 @@ export const populate = internalMutation({
     const teachers: string[] = [];
     const students: string[] = [];
 
-    // All inserts belong to one transaction. Reserve these addresses for fixtures.
+    let existingUsers = 0;
+    let addedLogins = 0;
     for (const [i, name] of people.entries()) {
       const email = `portal-demo-${i}@example.invalid`;
       const existing = await ctx.runQuery(adapter.findOne, {
         model: "user",
         where: [{ field: "email", value: email }],
       });
-      if (existing) {
-        if (i === 0) return "Dane przykładowe już istnieją.";
+      if (existing && existing.name !== name) {
         throw new Error("Adres demonstracyjny jest już zajęty.");
       }
-      const user = await ctx.runMutation(adapter.create, {
+      const user = existing ?? await ctx.runMutation(adapter.create, {
         input: {
           model: "user",
           data: {
@@ -85,6 +96,38 @@ export const populate = internalMutation({
       });
       const teacher = i < courses.length;
       (teacher ? teachers : students).push(user._id);
+      const passwordHash =
+        i === 0 ? process.env.DEMO_TEACHER_PASSWORD_HASH :
+        i === courses.length ? process.env.DEMO_STUDENT_PASSWORD_HASH : undefined;
+      if (passwordHash) {
+        const account = await ctx.runQuery(adapter.findOne, {
+          model: "account",
+          where: [
+            { field: "userId", value: user._id },
+            { field: "providerId", value: "credential" },
+          ],
+        });
+        if (!account) {
+          await ctx.runMutation(adapter.create, {
+            input: {
+              model: "account",
+              data: {
+                userId: user._id,
+                accountId: user._id,
+                providerId: "credential",
+                password: passwordHash,
+                createdAt: now,
+                updatedAt: now,
+              },
+            },
+          });
+          addedLogins++;
+        }
+      }
+      if (existing) {
+        existingUsers++;
+        continue;
+      }
       await ctx.db.insert("userProfiles", {
         userId: user._id,
         role: teacher ? "teacher" : "student",
@@ -93,12 +136,20 @@ export const populate = internalMutation({
       });
     }
 
+    if (existingUsers === people.length) {
+      return `Dane przykładowe już istnieją. Dodano logowania: ${addedLogins}.`;
+    }
+    if (existingUsers > 0) {
+      throw new Error("Niepełny zestaw kont demonstracyjnych. Przerwano zapis.");
+    }
+
     const day = 86400000;
     const today = Math.floor(now / day) * day;
     for (const [i, course] of courses.entries()) {
       const teacherId = teachers[i];
       const courseId = await ctx.db.insert("courses", {
         teacherId,
+        groupId: "demo-group-2",
         name: course.name,
         description: course.description,
         startDate: today - 60 * day,
@@ -106,13 +157,19 @@ export const populate = internalMutation({
         updatedAt: now,
       });
       for (const [file, title] of course.files) {
-        await ctx.db.insert("courseResources", {
+        const resourceId = await ctx.db.insert("courseResources", {
           courseId,
           uploadedBy: teacherId,
           title,
           description: course.name,
           fileUrl: `/materials/${file}.pdf`,
         });
+        if (file === course.files[0][0]) {
+          await ctx.db.insert("favoriteResources", {
+            resourceId,
+            userId: students[i],
+          });
+        }
       }
       await ctx.db.insert("courseAnnouncements", {
         courseId,
@@ -122,15 +179,40 @@ export const populate = internalMutation({
       });
       const startDate = today + (i + 1) * day + 9 * 3600000;
       const eventId = await ctx.db.insert("calendarEvents", {
+        courseId,
+        visibility: "course",
+        location: course.location,
+        reminderMinutes: 30,
         createdBy: teacherId,
         title: course.event,
         description: course.content,
         startDate,
-        endDate: startDate + 90 * 60000,
+        endDate: course.type === "assignment" ? undefined : startDate + 90 * 60000,
         type: course.type,
         status: false,
       });
       await ctx.db.insert("eventParticipants", { eventId, userId: teacherId });
+      if (course.type === "exam") {
+        const userId = students[i];
+        const privateEventId = await ctx.db.insert("calendarEvents", {
+          courseId,
+          createdBy: userId,
+          visibility: "private",
+          title: "Powtórzyć sortowanie przed kolokwium",
+          startDate: startDate - 12 * 3600000,
+          type: "other",
+          reminderMinutes: 15,
+          status: false,
+        });
+        await ctx.db.insert("eventParticipants", { eventId: privateEventId, userId });
+      }
+      await ctx.db.insert("grades", {
+        courseId,
+        teacherId,
+        studentId: students[i],
+        ...course.assessment,
+        updatedAt: now,
+      });
       for (const userId of students) {
         await ctx.db.insert("courseParticipants", { courseId, userId });
         await ctx.db.insert("eventParticipants", { eventId, userId });
@@ -149,7 +231,7 @@ export const populate = internalMutation({
         updatedAt: now,
       });
       await ctx.db.insert("forumPosts", {
-        userId: teacherId,
+        userId: students[3],
         parentPostId,
         title: `Re: ${course.question}`,
         content: course.answer,
