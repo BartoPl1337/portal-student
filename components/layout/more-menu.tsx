@@ -1,0 +1,23 @@
+import { row } from "@/components/shared/portal-styles";
+import { SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
+import { navigation } from "@/components/data/portal-data";
+
+export const moreLinks = navigation.filter((item) => !item.dock);
+
+export function MoreMenu({ customize }: { customize: () => void }) {
+  return (
+    <>
+      {moreLinks.map(({ label, href, icon: Icon }) => (
+        <Link className={row} key={href} href={href}>
+          <Icon />
+          {label}
+        </Link>
+      ))}
+      <button className={row} onClick={customize}>
+        <SlidersHorizontal />
+        Wygląd i nawigacja
+      </button>
+    </>
+  );
+}

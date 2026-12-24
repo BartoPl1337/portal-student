@@ -1,4 +1,4 @@
-import { RoomList } from "@/components/room-list";
+import { Courses } from "@/components/courses/courses";
 
 export default async function CoursesPage({
   searchParams,
@@ -7,7 +7,7 @@ export default async function CoursesPage({
 }) {
   const { room, tab } = await searchParams;
   return (
-    <RoomList
+    <Courses
       showAnnouncement={tab === "announcements"}
       selected={typeof room === "string" ? room : undefined}
     />

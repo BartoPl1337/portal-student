@@ -20,9 +20,12 @@ work.
 
 For new portal screens and changes to existing ones, follow the approved dashboard design unless the user requests a different direction. Use `prototypes/Student-Portal.html` as the visual reference. The other HTML prototypes are earlier explorations.
 
-- Build features in the Next.js app. Reuse the shared layout in `components/sidebar-wrapper.tsx`, navigation in `components/app-sidebar.tsx`, and header in `components/dashboard-header.tsx`. See `components/dashboard.tsx` for an example.
-- Keep the floating glass sidebar with compact and expanded modes, and the bottom dock on phones. Use Manrope, Polish UI copy, and Tailwind utilities with the shared glass treatments in `components/portal-styles.ts`.
-- Use the theme variables and preferences from `components/portal-preferences.tsx` so new screens respect the selected palette, wallpaper, and transparency. Jade and the mountain wallpaper are defaults.
+- Keep each page’s components in `components/<route>/` (use `dashboard` for `/`). Keep portal data in `components/data/`, layout components in `components/layout/`, and reusable controls in `components/shared/` or `components/ui/`.
+- Use one main component per file with matching kebab-case names (e.g. `RoomCard` in `room-card.tsx`). Let the page component compose its sections. Split independent views, repeated items and complex state into focused components and hooks. Keep small helpers local and avoid splitting simple views just to meet a line count.
+- Put types shared within a feature in its `types.ts` when useful. Keep state near its consumers and pass only the props they need.
+- Build features in the Next.js app. Reuse the shared layout in `components/layout/sidebar-wrapper.tsx`, navigation in `components/layout/app-sidebar.tsx`, and header in `components/layout/dashboard-header.tsx`. See `components/dashboard/dashboard.tsx` for an example.
+- Keep the floating glass sidebar with compact and expanded modes, and the bottom dock on phones. Use Manrope, Polish UI copy, and Tailwind utilities with the shared glass treatments in `components/shared/portal-styles.ts`.
+- Use the theme variables and preferences from `components/settings/use-preferences.ts` so new screens respect the selected palette, wallpaper, and transparency. Jade and the mountain wallpaper are defaults.
 - Check new views on desktop and mobile, including readable text against the wallpaper and enough space for navigation.
 
 <!-- BEGIN:nextjs-agent-rules -->
