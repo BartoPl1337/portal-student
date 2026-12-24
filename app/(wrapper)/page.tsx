@@ -1,1 +1,1 @@
-export { default } from "@/components/dashboard";
+export { default } from "@/components/dashboard/dashboard";

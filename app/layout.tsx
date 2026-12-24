@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Manrope } from "next/font/google";
-import { ConvexClientProvider } from "@/components/ConvexClientProvider";
+import { ConvexClientProvider } from "@/components/layout/ConvexClientProvider";
 import { Toaster } from "@/components/ui/sonner";
 
 const manrope = Manrope({
