@@ -19,9 +19,15 @@ import { Portal, usePortalState } from "./portal-context";
 import { Dialog } from "./dialog";
 import { SearchResults } from "./search-results";
 
-export default function SidebarWrapper({ children }: { children: ReactNode }) {
+export default function SidebarWrapper({
+  children,
+  initialTime,
+}: {
+  children: ReactNode;
+  initialTime: number;
+}) {
   const path = usePathname();
-  const state = usePortalState();
+  const state = usePortalState(initialTime);
   const { open, modal, customize, notice, user } = state;
   const preferences = usePreferences();
   const { prefs, style, change } = preferences;

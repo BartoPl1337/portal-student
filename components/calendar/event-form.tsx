@@ -3,7 +3,7 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { today, type Entry } from "@/components/data/portal-data";
+import { type Entry } from "@/components/data/portal-data";
 import {
   PortalField,
   PortalInput,
@@ -29,7 +29,7 @@ export function EventForm({
   start?: string;
   end?: string;
 }) {
-  const { setEvents, setDay, open } = usePortal();
+  const { setEvents, setDay, open, today } = usePortal();
   const router = useRouter();
   const form = useForm({
     defaultValues: {

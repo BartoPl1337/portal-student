@@ -12,6 +12,7 @@ import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
 import type * as courses from "../courses.js";
 import type * as helpers_auth from "../helpers/auth.js";
+import type * as helpers_courses from "../helpers/courses.js";
 import type * as http from "../http.js";
 import type * as seed from "../seed.js";
 
@@ -26,6 +27,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   courses: typeof courses;
   "helpers/auth": typeof helpers_auth;
+  "helpers/courses": typeof helpers_courses;
   http: typeof http;
   seed: typeof seed;
 }>;

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Calendar as EC } from "@event-calendar/react";
-import { clock, weekOf } from "@/components/data/portal-data";
+import { weekOf } from "@/components/data/portal-data";
 import { usePortal } from "@/components/layout/portal-context";
 import { category, eventId } from "./calendar-layout";
 
@@ -16,7 +16,7 @@ export function useCalendarView(
   hidden: string[],
   selected: string,
 ) {
-  const { day, events } = usePortal();
+  const { day, events, clock } = usePortal();
   const weekly = view === "Tydzień";
   const monthly = view === "Miesiąc";
   const week = weekOf(day);

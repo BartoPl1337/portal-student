@@ -238,8 +238,6 @@ export const news = [
   },
 ];
 
-export const today = "2026-05-12";
-export const clock = "09:55";
 
 export type Entry = {
   day: string;

@@ -1,18 +1,12 @@
 import { row } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
-import {
-  rooms,
-  today,
-  clock,
-  minutes,
-  type Entry,
-} from "@/components/data/portal-data";
+import { rooms, minutes, type Entry } from "@/components/data/portal-data";
 import { usePortal } from "@/components/layout/portal-context";
 import { EventDetails } from "./event-details";
 
 export function Agenda({ entries }: { entries: Entry[] }) {
-  const { open } = usePortal();
+  const { open, today, clock } = usePortal();
   const next = entries.find(
     (entry) => entry.day === today && entry.start >= clock,
   );

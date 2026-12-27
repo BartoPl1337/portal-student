@@ -10,14 +10,13 @@ import Link from "next/link";
 import { EventForm } from "@/components/calendar/event-form";
 import { ArrowUpRight, Clock3, Plus } from "lucide-react";
 import { Shortcuts } from "@/components/layout/shortcuts";
-import { dateLabel, today, clock } from "@/components/data/portal-data";
 import { usePortal } from "@/components/layout/portal-context";
 import { sectionLink } from "./dashboard-styles";
 import { Agenda } from "./agenda";
 import { Deadlines } from "./deadlines";
 
 export default function Dashboard() {
-  const { events, setDay, open } = usePortal();
+  const { events, setDay, open, today, clock, todayLabel } = usePortal();
 
   const entries = events
     .filter((entry) => entry.day === today)
@@ -26,8 +25,7 @@ export default function Dashboard() {
     <>
       <div className={cn(heading, "flex items-center gap-2.5")}>
         <div className="min-w-0 flex-1">
-          <h1>{dateLabel(today)}</h1>
-
+          <h1 className="first-letter:uppercase">{todayLabel}</h1>
           <div className="mt-2 flex items-center gap-2 text-[14px] text-dim compact:text-[13px] mobile:text-[12px]">
             <Clock3 className="w-4 mobile:hidden" />
             {clock}

@@ -1,13 +1,15 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
-import { news, today } from "@/components/data/portal-data";
+import { usePortalTime } from "./use-portal-time";
+import { news } from "@/components/data/portal-data";
 import { useCalendarEvents } from "@/components/calendar/use-calendar-events";
 
 export type Modal = { title: string; body?: ReactNode };
-export function usePortalState() {
+export function usePortalState(initialTime: number) {
+  const time = usePortalTime(initialTime);
   const [done, setDone] = useState<string[]>([]);
   const [readNotices, setReadNotices] = useState<string[]>([]);
-  const [day, setDay] = useState(today);
+  const [selectedDay, setDay] = useState<string>();
   const [modal, open] = useState<Modal | null>(null);
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const { events, setEvents } = useCalendarEvents(session?.user.id);
@@ -29,7 +31,8 @@ export function usePortalState() {
     setDone,
     readNotices,
     setReadNotices,
-    day,
+    ...time,
+    day: selectedDay ?? time.today,
     setDay,
     modal,
     open,

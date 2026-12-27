@@ -26,7 +26,7 @@ export function MaterialList({ room }: { room?: Room }) {
   );
   if (room && !room.files.length)
     return (
-      <p className="py-3 text-dim">W tym pokoju nie ma jeszcze materiałów.</p>
+      <p className="py-3 text-dim">W tym pokoju nie ma jeszcze materiałów. dasdas</p>
     );
   return (
     <>

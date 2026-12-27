@@ -1,14 +1,9 @@
 import { cn } from "@/lib/utils";
-import {
-  dateLabel,
-  formatDate,
-  today,
-  weekOf,
-} from "@/components/data/portal-data";
+import { dateLabel, formatDate, weekOf } from "@/components/data/portal-data";
 import { usePortal } from "@/components/layout/portal-context";
 
 export function WeekPicker({ select }: { select: (id: string) => void }) {
-  const { day, setDay } = usePortal();
+  const { day, setDay, today } = usePortal();
   const week = weekOf(day);
   return (
     <div className="sticky top-0 z-30 grid shrink-0 grid-cols-7 rounded-t-xl border-b border-rule bg-(--base)/35 py-1 pl-14 backdrop-blur-xl mobile:pl-0">

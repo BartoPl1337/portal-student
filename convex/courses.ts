@@ -1,16 +1,11 @@
 import { query } from "./_generated/server";
 import { authComponent } from "./auth";
-import { getCurrentUser } from "./helpers/auth";
+import { getUserParticipations } from "./helpers/courses";
 
 export const getCourses = query({
   args: {},
   handler: async (ctx) => {
-    const { user } = await getCurrentUser(ctx);
-
-    const participants = await ctx.db
-      .query("courseParticipants")
-      .withIndex("by_userId", (q) => q.eq("userId", user._id))
-      .take(30);
+    const participants = await getUserParticipations(ctx);
 
     const courses = await Promise.all(
       participants.map(async (p) => {
@@ -19,13 +14,13 @@ export const getCourses = query({
         if (!course) return null;
 
         const teacher = await authComponent.getAnyUserById(
-            ctx,
-            course.teacherId
+          ctx,
+          course.teacherId,
         );
         return {
-            ...course,
-            teacherName: teacher?.name ?? "Nieznany prowadzący"
-        }
+          ...course,
+          teacherName: teacher?.name ?? "Nieznany prowadzący",
+        };
       }),
     );
 
@@ -34,4 +29,19 @@ export const getCourses = query({
   },
 });
 
-// export const get
+export const getMaterials = query({
+  args: {},
+  handler: async (ctx) => {
+    const participants = await getUserParticipations(ctx);
+
+    const materials = await Promise.all(
+      participants.map((p) => {
+        return ctx.db
+          .query("courseResources")
+          .withIndex("by_courseId", (q) => q.eq("courseId", p.courseId))
+          .take(30);
+      }),
+    );
+    return materials.flat();
+  },
+});
