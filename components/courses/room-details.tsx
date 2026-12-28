@@ -31,7 +31,7 @@ export function RoomDetails({
           {course.description}
         </p>
       )}
-      <RoomTabs showAnnouncement={showAnnouncement} />
+      <RoomTabs course={course} showAnnouncement={showAnnouncement} />
     </>
   );
 }

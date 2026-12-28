@@ -1,18 +1,15 @@
 import { FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatDate } from "@/components/data/portal-data";
 import { primaryButton } from "@/components/shared/portal-styles";
 import { usePortal } from "@/components/layout/portal-context";
-import { type Room } from "./types";
 import { FavoriteButton } from "./favorite-button";
+import { Materials } from "../courses/types";
 
 export function MaterialRow({
-  course,
-  file,
+  material,
   compact,
 }: {
-  course: Room;
-  file: Room["files"][number];
+  material: Materials;
   compact: boolean;
 }) {
   const { open } = usePortal();
@@ -27,22 +24,22 @@ export function MaterialRow({
         )}
         onClick={() =>
           open({
-            title: file.name,
+            title: material.title,
             body: (
               <>
-                <small>{course.name}</small>
-                <p>{file.description}</p>
+                <small>{material.description}</small>
+                <p>{material.uploadedByName}</p>
                 <div className="flex flex-wrap gap-2">
                   <a
                     className={primaryButton}
-                    href={file.href}
+                    href={material.fileUrl}
                     target="_blank"
                     rel="noopener"
                   >
                     <FileText />
                     Otwórz PDF
                   </a>
-                  <FavoriteButton file={file} full />
+                  <FavoriteButton file={material} full />
                 </div>
               </>
             ),
@@ -51,26 +48,26 @@ export function MaterialRow({
       >
         <FileText className={compact ? "text-accent" : "text-dim"} />
         <span>
-          <b className="font-[590]">{file.name}</b>
+          <b className="font-[590]">{material.title}</b>
           <small className="text-[14px] mobile:text-[13px]">
             {compact
-              ? file.description
-              : course.short + " · " + course.instructor}
+              ? material.description
+              : material.title + " · " + material.uploadedByName}
           </small>
         </span>
       </button>
       {compact && (
         <time
           className="shrink-0 text-[13px] text-dim max-[540px]:hidden"
-          dateTime={file.publishedAt}
+          dateTime={new Date(material._creationTime).toISOString()}
         >
-          {formatDate(file.publishedAt.slice(0, 10), {
+          {new Date(material._creationTime).toLocaleDateString("pl-PL", {
             day: "numeric",
             month: "long",
           })}
         </time>
       )}
-      <FavoriteButton file={file} />
+      <FavoriteButton file={material} />
     </li>
   );
 }

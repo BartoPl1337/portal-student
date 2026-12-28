@@ -42,6 +42,24 @@ export const getMaterials = query({
           .take(30);
       }),
     );
-    return materials.flat();
+
+    const files = materials.flat();
+
+    const teacherIds = [
+      ...new Set(files.map((material) => material.uploadedBy)),
+    ];
+
+    const teachers = await Promise.all(
+      teacherIds.map(async (id) => {
+        const teacher = await authComponent.getAnyUserById(ctx, id);
+        return [id, teacher?.name ?? "Nieznany prowadzący"] as const;
+      }),
+    );
+    const teacherMap = new Map(teachers);
+
+    return files.map((material) => ({
+      ...material,
+      uploadedByName: teacherMap.get(material.uploadedBy),
+    }));
   },
 });

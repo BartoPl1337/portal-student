@@ -1,18 +1,18 @@
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { iconButton, primaryButton } from "@/components/shared/portal-styles";
-import { type Room } from "./types";
 import { useFavorites } from "./use-favorites";
+import { Materials } from "../courses/types";
 
 export function FavoriteButton({
   file,
   full = false,
 }: {
-  file: Room["files"][number];
+  file: Materials;
   full?: boolean;
 }) {
   const { favorites, toggle } = useFavorites();
-  const active = favorites.has(file.id);
+  const active = favorites.has(file._id);
   const label = active ? "Usuń z ulubionych" : "Dodaj do ulubionych";
   return (
     <button
@@ -22,8 +22,8 @@ export function FavoriteButton({
           : cn(iconButton, "size-11", active ? "text-accent" : "text-dim")
       }
       title={label}
-      aria-label={full ? label : `${label} – ${file.name}`}
-      onClick={() => toggle(file.id)}
+      aria-label={full ? label : `${label} – ${file.title}`}
+      onClick={() => toggle(file._id)}
     >
       <Star className={active ? "fill-current" : undefined} />
       {full && label}

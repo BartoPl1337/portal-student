@@ -1,36 +1,31 @@
 import { Search, Star } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { rooms } from "@/components/data/portal-data";
-import { type Room } from "./types";
 import { MaterialRow } from "./material-row";
 import { useFavorites } from "./use-favorites";
+import { useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { Id } from "@/convex/_generated/dataModel";
 
-const materials = rooms.flatMap((room) =>
-  room.files.map((file) => ({ room, file })),
-);
-
-export function MaterialList({ room }: { room?: Room }) {
+export function MaterialList({ courseId }: { courseId?: Id<"courses"> }) {
+  const materials = useQuery(api.courses.getMaterials);
   const { favorites } = useFavorites();
   const [query, setQuery] = useState("");
   const [starred, setStarred] = useState(false);
   const term = query.trim().toLocaleLowerCase("pl-PL");
-  const items = materials.filter(
-    ({ room: course, file }) =>
-      (!room || room === course) &&
-      ((room && !starred) || favorites.has(file.id)) &&
-      (!term ||
-        (file.name + " " + file.description)
-          .toLocaleLowerCase("pl-PL")
-          .includes(term)),
-  );
-  if (room && !room.files.length)
+  const items = materials?.filter((material) => {
+    if (courseId && material.courseId !== courseId) return false;
+
+    if ((!courseId || starred) && !favorites.has(material._id)) return false;
+    return material.title.toLocaleLowerCase("pl-PL").includes(term);
+  });
+  if (materials == undefined)
     return (
-      <p className="py-3 text-dim">W tym pokoju nie ma jeszcze materiałów. dasdas</p>
+      <p className="py-3 text-dim">Ładowanie materiałów</p>
     );
   return (
     <>
-      {room && (
+      {courseId && (
         <div className="mb-2 flex gap-2.5 text-sm text-dim mobile:gap-2">
           <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-rule bg-hover px-3 focus-within:border-accent mobile:gap-2 mobile:px-2.5">
             <Search className="size-[17px]" />
@@ -55,7 +50,7 @@ export function MaterialList({ room }: { room?: Room }) {
           </button>
         </div>
       )}
-      {!items.length && (
+      {!items?.length && (
         <p role="status" className="py-3 text-dim">
           {term
             ? "Brak pasujących materiałów."
@@ -63,12 +58,11 @@ export function MaterialList({ room }: { room?: Room }) {
         </p>
       )}
       <ul>
-        {items.map(({ room: course, file }) => (
+        {items?.map((material) => (
           <MaterialRow
-            key={file.id}
-            course={course}
-            file={file}
-            compact={!!room}
+            key={material._id}
+            material={material}
+            compact={!!courseId}
           />
         ))}
       </ul>
