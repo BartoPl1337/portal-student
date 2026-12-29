@@ -56,7 +56,6 @@ export const rooms = [
       publishedAt: "2026-05-12T09:30",
       text: "Przed jutrzejszym kolokwium przejrzyjcie zestaw 5. Na salę można wnieść jedną kartkę A4 z notatkami.",
     },
-    grade: { title: "Zestaw 4", value: "4,5" },
     files: [
       {
         id: "merge",
@@ -101,7 +100,6 @@ export const rooms = [
       publishedAt: "2026-05-11T15:00",
       text: "Projekt nr 2 oddajemy do piątku. Do raportu dołączcie link do repozytorium.",
     },
-    grade: { title: "Projekt nr 1", value: "5,0" },
     files: [
       {
         id: "project-2",
@@ -125,7 +123,6 @@ export const rooms = [
       publishedAt: "2026-05-12T08:15",
       text: "Konsultacje w środę odbędą się w sali 1.38 o 12:00.",
     },
-    grade: { title: "Kolokwium nr 1", value: "4,0" },
     files: [
       {
         id: "integrals",
@@ -204,7 +201,6 @@ export const rooms = [
     ...room,
     group: "Grupa 2",
     announcement: null,
-    grade: null,
     files: [],
   })),
 ];
