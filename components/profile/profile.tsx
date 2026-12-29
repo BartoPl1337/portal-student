@@ -1,5 +1,5 @@
 "use client";
-
+import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
@@ -18,8 +18,9 @@ export default function ProfilePage() {
         Ustawienia
       </Link>
       {user ? (
-        <button
-          className={row}
+        <Button
+          variant="row"
+
           onClick={() =>
             authClient.signOut({
               fetchOptions: {
@@ -30,7 +31,7 @@ export default function ProfilePage() {
         >
           <LogOut />
           Wyloguj się
-        </button>
+        </Button>
       ) : (
         <Link className={row} href="/login">
           Zaloguj się

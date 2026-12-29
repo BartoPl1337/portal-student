@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import {
   ChevronLeft,
   ChevronRight,
@@ -14,11 +15,6 @@ import { CalendarTitle } from "./calendar-title";
 import { CalendarFilters } from "./calendar-filters";
 import { monthStart } from "./calendar-layout";
 import { addDays } from "@/lib/calendar-dates";
-import {
-  chip,
-  iconButton,
-  primaryButton,
-} from "@/components/shared/portal-styles";
 import { usePortal } from "@/components/layout/portal-context";
 
 export function CalendarToolbar({
@@ -63,17 +59,18 @@ export function CalendarToolbar({
         <div className="order-last col-span-full mt-2 flex w-full items-center gap-1 @min-[880px]:order-none @min-[880px]:mt-0 @min-[880px]:mr-auto @min-[880px]:w-auto">
           <div className="flex rounded-xl border border-rule bg-black/10 p-1">
             {["Dzień", "Tydzień", "Miesiąc"].map((label) => (
-              <button
+              <Button
+                variant="segment"
                 key={label}
                 aria-pressed={view === label}
                 onClick={() => {
                   setView(label);
                   select("");
                 }}
-                className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-dim aria-pressed:bg-active aria-pressed:text-accent mobile:px-2"
+                className="rounded-lg px-3 py-1.5 font-semibold text-dim mobile:px-2"
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
           <button
@@ -87,60 +84,62 @@ export function CalendarToolbar({
             {hidden.length || null}
           </button>
           {!monthly && (
-            <button
+            <Button
+              variant="icon-round"
               aria-label={zoomLabel}
               title={zoomLabel}
-              className={cn(
-                iconButton,
-                "mobile:hidden",
-                zoomed && "bg-active text-accent",
-              )}
+              className={cn("mobile:hidden", zoomed && "bg-active text-accent")}
               onClick={() => setZoomed(!zoomed)}
             >
               {zoomed ? <Scan /> : <ZoomIn />}
-            </button>
+            </Button>
           )}
-          <button
+          <Button
+            variant="icon-round"
             aria-label={panelLabel}
             aria-expanded={!collapsed}
             title={panelLabel}
-            className={cn(iconButton, "hidden @min-[900px]:flex")}
+            className="hidden @min-[900px]:flex"
             onClick={() => setCollapsed(!collapsed)}
           >
             {collapsed ? <PanelRightOpen /> : <PanelRightClose />}
-          </button>
+          </Button>
         </div>
-        <button
-          className={cn(iconButton, "max-[355px]:p-1")}
+        <Button
+          variant="icon-round"
+          className="max-[355px]:p-1"
           aria-label={`Poprzedni ${view.toLowerCase()}`}
           onClick={() => navigate(-1)}
         >
           <ChevronLeft />
-        </button>
-        <button
-          className={cn(chip, "mobile:px-2 mobile:py-2 mobile:text-xs")}
+        </Button>
+        <Button
+          variant="chip"
+          className="mobile:px-2 mobile:py-2 mobile:text-xs"
           onClick={() => {
             setDay(today);
             select("");
           }}
         >
           Dziś
-        </button>
-        <button
-          className={cn(iconButton, "max-[355px]:p-1")}
+        </Button>
+        <Button
+          variant="icon-round"
+          className="max-[355px]:p-1"
           aria-label={`Następny ${view.toLowerCase()}`}
           onClick={() => navigate(1)}
         >
           <ChevronRight />
-        </button>
-        <button
-          className={cn(primaryButton, "ml-2 mobile:ml-0 mobile:p-2")}
+        </Button>
+        <Button
+          variant="primary"
+          className="ml-2 mobile:ml-0 mobile:p-2"
           aria-label="Dodaj wydarzenie"
           onClick={() => edit(day)}
         >
           <Plus />
           <span className="compact:hidden">Wydarzenie</span>
-        </button>
+        </Button>
       </div>
       {filters && <CalendarFilters hidden={hidden} hide={hide} />}
     </>

@@ -1,10 +1,7 @@
+import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import {
-  chip,
-  primaryButton,
-  sectionHeader,
-} from "@/components/shared/portal-styles";
+import { sectionHeader } from "@/components/shared/portal-styles";
 import { usePortal } from "@/components/layout/portal-context";
 import { readFiles, type Entry } from "./file-storage";
 import { PersonalFileRow } from "./personal-file-row";
@@ -56,11 +53,12 @@ export function PersonalFiles({ owner }: { owner: string }) {
         <>
           <p>Plik „{file.name}” zostanie usunięty z tej przeglądarki.</p>
           <div className="flex justify-end gap-2">
-            <button className={chip} onClick={() => open(null)}>
+            <Button variant="chip" onClick={() => open(null)}>
               Anuluj
-            </button>
-            <button
-              className={primaryButton}
+            </Button>
+            <Button
+              variant="primary"
+
               onClick={async () => {
                 open(null);
                 try {
@@ -71,7 +69,7 @@ export function PersonalFiles({ owner }: { owner: string }) {
               }}
             >
               Usuń plik
-            </button>
+            </Button>
           </div>
         </>
       ),

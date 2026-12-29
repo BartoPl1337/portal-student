@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import type { CalendarEvent } from "@/components/calendar/types";
 import {
   eventStart,
@@ -7,7 +8,6 @@ import {
   category,
   eventIsPast,
 } from "@/components/calendar/calendar-layout";
-import { row } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
 import { minutes } from "@/lib/calendar-dates";
@@ -29,13 +29,13 @@ export function Agenda({ entries }: { entries: CalendarEvent[] }) {
     const past = eventIsPast(entry, today, clock);
     const upcoming = entry === next;
     return (
-      <button
+      <Button
+        variant="row"
         key={entry._id}
         onClick={() =>
           open({ title: name, body: <EventDetails entry={entry} /> })
         }
         className={cn(
-          row,
           "min-h-[77px] gap-[15px] compact:min-h-[70px] compact:gap-[9px] short:min-h-[66px] mobile:text-[14px]",
           past && "opacity-[0.68]",
           upcoming &&
@@ -67,7 +67,7 @@ export function Agenda({ entries }: { entries: CalendarEvent[] }) {
         ) : past ? (
           <Check />
         ) : null}
-      </button>
+      </Button>
     );
   });
 }

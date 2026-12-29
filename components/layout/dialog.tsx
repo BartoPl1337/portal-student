@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { sectionHeader } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -45,13 +46,14 @@ export function Dialog({
         <h2 className="min-w-0 wrap-anywhere" id="caption">
           {modal.title}
         </h2>
-        <button
-          className="rounded-full p-[7px] text-[13px] text-accent [&_svg]:size-4"
+        <Button
+          variant="icon-round"
+          className="p-[7px] text-[13px] text-accent [&_svg]:size-4"
           aria-label="Zamknij"
           onClick={close}
         >
           <X />
-        </button>
+        </Button>
       </div>
       {children}
     </dialog>

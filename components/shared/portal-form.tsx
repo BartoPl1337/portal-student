@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { field, primaryButton } from "./portal-styles";
+import { field } from "./portal-styles";
 
 type FieldProps = {
   name: string;
@@ -86,11 +86,8 @@ export function SubmitButton({
     <Button
       {...props}
       type="submit"
-      className={cn(
-        primaryButton,
-        "mt-1.5 h-auto leading-[1.45] hover:bg-accent focus-visible:ring-0 focus-visible:outline-solid",
-        className,
-      )}
+      variant="primary"
+      className={cn("mt-1.5", className)}
     />
   );
 }

@@ -1,10 +1,10 @@
+import { Button } from "@/components/ui/button";
 import { useCalendarEvents } from "./use-calendar-events";
 import type { CalendarEvent } from "./types";
 import { Pencil } from "lucide-react";
 import { category, eventDay, eventTime, eventDetail } from "./calendar-layout";
 import { dateLabel } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
-import { iconButton } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import { EventForm } from "./event-form";
 import { card } from "./detail-styles";
@@ -32,9 +32,10 @@ export function CalendarDetails({ id }: { id?: CalendarEvent["_id"] }) {
           {category(entry).name}
         </span>
         {entry.visibility === "private" && (
-          <button
+          <Button
+            variant="icon-round"
             aria-label="Edytuj wydarzenie"
-            className={cn(iconButton, "ml-auto p-1.5 [&_svg]:size-4")}
+            className="ml-auto p-1.5 [&_svg]:size-4"
             onClick={() =>
               open({
                 title: "Edytuj wydarzenie",
@@ -43,7 +44,7 @@ export function CalendarDetails({ id }: { id?: CalendarEvent["_id"] }) {
             }
           >
             <Pencil />
-          </button>
+          </Button>
         )}
       </div>
       <h2 className="mt-2 leading-tight wrap-anywhere">{entry.title}</h2>

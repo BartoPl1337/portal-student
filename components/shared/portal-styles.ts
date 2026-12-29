@@ -7,11 +7,6 @@ export const panel = `${glass} min-w-0 overflow-auto overscroll-contain rounded-
 export const brand =
   "flex items-center gap-2.5 text-[18px] font-[720] tracking-[-0.75px] mobile:text-[16px] mobile:whitespace-nowrap [&_svg]:size-[25px] [&_svg]:text-accent mobile:[&_svg]:w-[21px]";
 
-export const iconButton = "justify-center rounded-full p-[9px] mobile:p-[7px]";
-const button =
-  "justify-center gap-[7px] rounded-full px-4 py-2.5 text-[14px] font-[550]";
-export const chip = `${button} bg-active hover:bg-hover`;
-export const primaryButton = `${button} bg-accent text-on-accent shadow-[inset_0_1px_1px_#ffffff87,0_4px_10px_#0001] hover:brightness-105`;
 export const field =
   "w-full min-w-0 rounded-xl border border-rule bg-hover px-[13px] py-[11px] [&_option]:bg-solid";
 

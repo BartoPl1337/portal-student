@@ -1,6 +1,5 @@
+import { Button } from "@/components/ui/button";
 import { Download, FileText, Trash2 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { iconButton } from "@/components/shared/portal-styles";
 import { type Entry } from "./file-storage";
 
 function download(file: File) {
@@ -28,8 +27,9 @@ export function PersonalFileRow({
 }) {
   return (
     <li className="flex items-center border-b border-rule last:border-0">
-      <button
-        className="min-w-0 flex-1 rounded-xl px-[3px] py-3"
+      <Button
+        variant="file-row"
+
         aria-label={"Pobierz " + entry.file.name}
         onClick={() => download(entry.file)}
       >
@@ -42,14 +42,15 @@ export function PersonalFileRow({
           </small>
         </span>
         <Download className="mx-2 text-dim" />
-      </button>
-      <button
-        className={cn(iconButton, "size-11 text-dim hover:text-urgent")}
+      </Button>
+      <Button
+        variant="icon-round"
+        className="size-11 text-dim hover:text-urgent"
         aria-label={"Usuń " + entry.file.name}
         onClick={() => confirmRemoval(entry)}
       >
         <Trash2 />
-      </button>
+      </Button>
     </li>
   );
 }
