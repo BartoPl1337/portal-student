@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { timeExists } from "./calendar-layout";
+
+const skippedTime = "Ta godzina nie istnieje tego dnia z powodu zmiany czasu.";
 
 const endTime = z.iso.time({
   precision: -1,
@@ -43,5 +46,14 @@ export const eventSchema = (
     )
     .refine(({ start, end }) => !start || !end || end > start, {
       path: ["end"],
-      message: "Koniec musi być później niż początek.",
+      message:
+        "Koniec musi być później niż początek, tego samego dnia. Wydarzenie przez północ podziel na dwa.",
+    })
+    .refine(({ day, start }) => timeExists(day, start), {
+      path: ["start"],
+      message: skippedTime,
+    })
+    .refine(({ day, end }) => !end || timeExists(day, end), {
+      path: ["end"],
+      message: skippedTime,
     });

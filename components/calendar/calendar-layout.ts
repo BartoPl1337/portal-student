@@ -36,6 +36,16 @@ export function eventTimestamp(day: string, time: string) {
   return value.getTime();
 }
 
+// Some hours are skipped when daylight saving time starts.
+export function timeExists(day: string, time: string) {
+  try {
+    eventTimestamp(day, time);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function gridDateTime(timestamp: number) {
   return format(timestamp, "yyyy-MM-dd'T'HH:mm", options);
 }
