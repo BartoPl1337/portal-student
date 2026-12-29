@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { row } from "@/components/shared/portal-styles";
 import { SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
@@ -14,10 +15,10 @@ export function MoreMenu({ customize }: { customize: () => void }) {
           {label}
         </Link>
       ))}
-      <button className={row} onClick={customize}>
+      <Button variant="row" onClick={customize}>
         <SlidersHorizontal />
         Wygląd i nawigacja
-      </button>
+      </Button>
     </>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-
+import { Button } from "@/components/ui/button";
 import type { CalendarEvent } from "./types";
 import { useState } from "react";
 import { addDays, minutes } from "@/lib/calendar-dates";
@@ -15,13 +15,11 @@ import {
   timeAt,
 } from "./calendar-layout";
 import { useRouter } from "next/navigation";
-
 import {
   PortalField,
   PortalInput,
   SubmitButton,
 } from "@/components/shared/portal-form";
-import { chip } from "@/components/shared/portal-styles";
 import { usePortal } from "@/components/layout/portal-context";
 import { eventSchema } from "./event-schema";
 
@@ -180,9 +178,10 @@ export function EventForm({
         {entry ? "Zapisz zmiany" : "Dodaj do kalendarza"}
       </SubmitButton>
       {entry?.visibility === "private" && (
-        <button
+        <Button
+          variant="chip"
           type="button"
-          className={chip}
+
           onClick={async () => {
             try {
               await deleteEvent({ id: entry._id });
@@ -193,7 +192,7 @@ export function EventForm({
           }}
         >
           Usuń wydarzenie
-        </button>
+        </Button>
       )}
     </form>
   );

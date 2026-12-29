@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { toast } from "sonner";
@@ -7,7 +8,6 @@ import {
   eventDetail,
   eventDay,
 } from "@/components/calendar/calendar-layout";
-import { chip, primaryButton } from "@/components/shared/portal-styles";
 import Link from "next/link";
 import { dateLabel } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
@@ -33,24 +33,19 @@ export function EventDetails({ entry }: { entry: CalendarEvent }) {
         {detail}
       </p>
       {entry.visibility === "private" ? (
-        <button className={chip} onClick={remove}>
+        <Button variant="chip" onClick={remove}>
           Usuń własne wydarzenie
-        </button>
+        </Button>
       ) : entry.courseId ? (
-        <Link
-          className={primaryButton}
-          href={`/courses?room=${entry.courseId}`}
-        >
-          Otwórz pokój
-        </Link>
+        <Button asChild variant="primary">
+          <Link href={`/courses?room=${entry.courseId}`}>Otwórz pokój</Link>
+        </Button>
       ) : (
-        <Link
-          className={primaryButton}
-          href="/calendar"
-          onClick={() => setDay(day)}
-        >
-          Otwórz kalendarz
-        </Link>
+        <Button asChild variant="primary">
+          <Link href="/calendar" onClick={() => setDay(day)}>
+            Otwórz kalendarz
+          </Link>
+        </Button>
       )}
     </>
   );

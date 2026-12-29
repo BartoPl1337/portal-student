@@ -1,6 +1,6 @@
+import { Button } from "@/components/ui/button";
 import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { iconButton, primaryButton } from "@/components/shared/portal-styles";
 import { useFavorites } from "./use-favorites";
 import { Materials } from "../courses/types";
 
@@ -15,11 +15,10 @@ export function FavoriteButton({
   const active = favorites.has(file._id);
   const label = active ? "Usuń z ulubionych" : "Dodaj do ulubionych";
   return (
-    <button
+    <Button
+      variant={full ? "primary" : "icon-round"}
       className={
-        full
-          ? primaryButton
-          : cn(iconButton, "size-11", active ? "text-accent" : "text-dim")
+        full ? undefined : cn("size-11", active ? "text-accent" : "text-dim")
       }
       title={label}
       aria-label={full ? label : `${label} – ${file.title}`}
@@ -27,6 +26,6 @@ export function FavoriteButton({
     >
       <Star className={active ? "fill-current" : undefined} />
       {full && label}
-    </button>
+    </Button>
   );
 }

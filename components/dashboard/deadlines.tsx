@@ -1,8 +1,5 @@
-import {
-  row,
-  sectionHeader,
-  newsSpacing,
-} from "@/components/shared/portal-styles";
+import { Button } from "@/components/ui/button";
+import { sectionHeader, newsSpacing } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { ArrowUpRight, Circle, CircleCheck } from "lucide-react";
@@ -24,10 +21,11 @@ export function Deadlines() {
       {tasks.map(({ name, course, date, urgent }) => {
         const checked = done.includes(name);
         return (
-          <button
+          <Button
+            variant="row"
             key={name}
             aria-pressed={checked}
-            className={cn(row, checked && "opacity-82 [&_svg]:text-accent")}
+            className={cn(checked && "opacity-82 [&_svg]:text-accent")}
             onClick={() =>
               setDone(
                 checked
@@ -55,7 +53,7 @@ export function Deadlines() {
             >
               {date}
             </span>
-          </button>
+          </Button>
         );
       })}
       <div className={newsSpacing}>

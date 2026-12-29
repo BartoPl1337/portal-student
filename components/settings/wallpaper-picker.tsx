@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import {
   customWall,
   defaults,
@@ -6,7 +7,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ImagePlus } from "lucide-react";
 import { useRef, useState } from "react";
-import { title, choice, sample, settingsButton } from "./preference-styles";
+import { title, sample } from "./preference-styles";
 import { type usePreferences } from "./use-preferences";
 
 async function resizeWallpaper(file: File) {
@@ -48,9 +49,10 @@ export function WallpaperPicker({
         {wallpapers.map(({ name, preview }, wall) => {
           if (wall === customWall && !prefs.photo) return null;
           return (
-            <button
+            <Button
+              variant="choice"
               key={name}
-              className={choice}
+
               aria-pressed={prefs.wall === wall}
               onClick={() => change({ wall })}
             >
@@ -62,21 +64,25 @@ export function WallpaperPicker({
                 )}
               />
               {name}
-            </button>
+            </Button>
           );
         })}
       </div>
       <div className="flex items-center gap-2.5">
-        <button
-          className={settingsButton}
+        <Button
+          variant="chip"
+          size="compact"
+
           onClick={() => input.current?.click()}
         >
           <ImagePlus />
           Wybierz zdjęcie
-        </button>
+        </Button>
         {prefs.photo && (
-          <button
-            className={settingsButton}
+          <Button
+            variant="chip"
+            size="compact"
+
             onClick={() =>
               change({
                 photo: "",
@@ -85,7 +91,7 @@ export function WallpaperPicker({
             }
           >
             Usuń zdjęcie
-          </button>
+          </Button>
         )}
       </div>
       <input

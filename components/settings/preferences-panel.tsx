@@ -1,8 +1,8 @@
+import { Button } from "@/components/ui/button";
 import { defaults, palettes } from "@/components/data/preferences";
-import { primaryButton } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
-import { title, choice, sample, settingsButton } from "./preference-styles";
+import { title, sample } from "./preference-styles";
 import { type usePreferences } from "./use-preferences";
 import { WallpaperPicker } from "./wallpaper-picker";
 
@@ -17,9 +17,10 @@ export function PreferencesPanel({
       <h3 className={title}>Kolor akcentu</h3>
       <div className="flex items-center gap-2">
         {palettes.map(([name, accent, base], color) => (
-          <button
+          <Button
+            variant="choice"
             key={name}
-            className={choice}
+
             aria-pressed={prefs.color === color}
             onClick={() => change({ color })}
           >
@@ -32,7 +33,7 @@ export function PreferencesPanel({
               {prefs.color === color && <Check className="text-white" />}
             </span>
             {name}
-          </button>
+          </Button>
         ))}
       </div>
       <WallpaperPicker prefs={prefs} change={change} />
@@ -57,24 +58,25 @@ export function PreferencesPanel({
         <h3 className={title}>Menu boczne</h3>
         <div className="flex items-center gap-2 rounded-[22px] bg-[#0002] p-1">
           {["Same ikony", "Ikony i nazwy"].map((name, index) => (
-            <button
+            <Button
+              variant="segment"
               key={name}
-              className="flex-1 justify-center rounded-full py-2 text-[13px] aria-pressed:bg-active aria-pressed:text-accent"
+              className="flex-1 justify-center rounded-full py-2"
               aria-pressed={prefs.wide === Boolean(index)}
               onClick={() => change({ wide: Boolean(index) })}
             >
               {name}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
       <div className="mt-[21px] flex items-center justify-between gap-2 border-t border-rule pt-4">
-        <button className={settingsButton} onClick={() => change(defaults)}>
+        <Button variant="chip" size="compact" onClick={() => change(defaults)}>
           Przywróć domyślne
-        </button>
-        <button className={primaryButton} onClick={close}>
+        </Button>
+        <Button variant="primary" onClick={close}>
           Gotowe
-        </button>
+        </Button>
       </div>
       <small className="mt-2 text-[12px]" role="status">
         {temporary

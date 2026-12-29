@@ -1,6 +1,5 @@
+import { Button } from "@/components/ui/button";
 import { FileText } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { primaryButton } from "@/components/shared/portal-styles";
 import { usePortal } from "@/components/layout/portal-context";
 import { FavoriteButton } from "./favorite-button";
 import { Materials } from "../courses/types";
@@ -15,13 +14,11 @@ export function MaterialRow({
   const { open } = usePortal();
   return (
     <li className="flex items-center gap-2 border-b border-rule last:border-0">
-      <button
-        className={cn(
-          "min-w-0 flex-1 rounded-xl px-[3px] wrap-anywhere",
-          compact
-            ? "min-h-[62px] py-2 mobile:min-h-[70px]"
-            : "min-h-[70px] py-3",
-        )}
+      <Button
+        variant="file-row"
+        className={
+          compact ? "min-h-[62px] py-2 mobile:min-h-[70px]" : "min-h-[70px]"
+        }
         onClick={() =>
           open({
             title: material.title,
@@ -30,15 +27,12 @@ export function MaterialRow({
                 <small>{material.description}</small>
                 <p>{material.uploadedByName}</p>
                 <div className="flex flex-wrap gap-2">
-                  <a
-                    className={primaryButton}
-                    href={material.fileUrl}
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    <FileText />
-                    Otwórz PDF
-                  </a>
+                  <Button asChild variant="primary">
+                    <a href={material.fileUrl} target="_blank" rel="noopener">
+                      <FileText />
+                      Otwórz PDF
+                    </a>
+                  </Button>
                   <FavoriteButton file={material} full />
                 </div>
               </>
@@ -55,7 +49,7 @@ export function MaterialRow({
               : material.title + " · " + material.uploadedByName}
           </small>
         </span>
-      </button>
+      </Button>
       {compact && (
         <time
           className="shrink-0 text-[13px] text-dim max-[540px]:hidden"

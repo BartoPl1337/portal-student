@@ -1,5 +1,5 @@
 "use client";
-
+import { Button } from "@/components/ui/button";
 import { portal, panel, row } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import { useEffect, type ReactNode } from "react";
@@ -49,9 +49,9 @@ export default function SidebarWrapper({
           <Link href="/courses?room=0" className={row}>
             Algorytmy · 2 nowe pliki
           </Link>
-          <button className={row} onClick={() => notice(news[0])}>
+          <Button variant="row" onClick={() => notice(news[0])}>
             {news[0].title}
-          </button>
+          </Button>
         </>
       ),
     });

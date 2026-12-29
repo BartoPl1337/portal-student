@@ -1,10 +1,6 @@
 "use client";
-
-import {
-  primaryButton,
-  sectionHeader,
-  heading,
-} from "@/components/shared/portal-styles";
+import { Button } from "@/components/ui/button";
+import { sectionHeader, heading } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import { useCalendarEvents } from "@/components/calendar/use-calendar-events";
 import { eventIsPast } from "@/components/calendar/calendar-layout";
@@ -37,8 +33,9 @@ export default function Dashboard() {
             }
           </div>
         </div>
-        <button
-          className={cn(primaryButton, "mobile:p-[9px]")}
+        <Button
+          variant="primary"
+          className="mobile:p-[9px]"
           aria-label="Dodaj wydarzenie"
           onClick={() =>
             open({
@@ -49,7 +46,7 @@ export default function Dashboard() {
         >
           <Plus />
           <span className="mobile:hidden">Wydarzenie</span>
-        </button>
+        </Button>
       </div>
 
       <div className="grid grid-cols-[1.35fr_1fr] gap-[clamp(30px,4.4vw,74px)] compact:gap-[25px] mobile:block [&>div]:min-w-0 mobile:[&>div+div]:mt-[22px]">

@@ -23,9 +23,7 @@ function HeaderAction({
 }) {
   return (
     <Button
-      variant="ghost"
-      size="icon"
-      className="size-[37px] rounded-full hover:bg-hover hover:text-ink mobile:size-[33px] [&_svg]:size-[19px]"
+      variant="icon-round"
       aria-label={label}
       title={label}
       onClick={onClick}
