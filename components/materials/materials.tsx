@@ -8,7 +8,7 @@ import {
   sectionHeader,
 } from "@/components/shared/portal-styles";
 import { usePortal } from "@/components/layout/portal-context";
-import { MaterialList } from "./material-list";
+import { FavoriteMaterials } from "./favorite-materials";
 
 export default function MaterialsPage() {
   const { user, sessionPending } = usePortal();
@@ -32,7 +32,7 @@ export default function MaterialsPage() {
                 Przejdź do pokoi
               </Link>
             </div>
-            <MaterialList />
+            <FavoriteMaterials />
           </section>
         </>
       )}
