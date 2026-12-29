@@ -3,4 +3,4 @@ import type { FunctionReturnType } from "convex/server";
 
 export type CalendarEvent = FunctionReturnType<
   typeof api.calendar.getCalendar
->[number];
+>["events"][number];

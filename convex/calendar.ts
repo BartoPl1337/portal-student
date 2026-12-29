@@ -5,12 +5,18 @@ import { mutation, type MutationCtx, query } from "./_generated/server";
 import { getCurrentUser } from "./helpers/auth";
 import { getUserParticipations } from "./helpers/courses";
 
+// Limit for the user's own events and for each course.
+const eventLimit = 100;
+
 export const getCalendar = query({
   args: {
     from: v.number(),
     to: v.number(),
   },
-  returns: v.array(schema.doc("calendarEvents")),
+  returns: v.object({
+    events: v.array(schema.doc("calendarEvents")),
+    truncated: v.boolean(),
+  }),
   handler: async (ctx, { from, to }) => {
     const { user } = await getCurrentUser(ctx);
     if (
@@ -31,7 +37,7 @@ export const getCalendar = query({
           .gte("startDate", from)
           .lt("startDate", to),
       )
-      .take(100);
+      .take(eventLimit + 1);
     const courseEvents = await Promise.all(
       Array.from(new Set(participants.map((p) => p.courseId)), (courseId) =>
         ctx.db
@@ -43,11 +49,16 @@ export const getCalendar = query({
               .gte("startDate", from)
               .lt("startDate", to),
           )
-          .take(100),
+          .take(eventLimit + 1),
       ),
     );
-    const events = [...courseEvents.flat(), ...privateEvents];
-    return events.sort((a, b) => a.startDate - b.startDate);
+    const sources = [...courseEvents, privateEvents];
+    return {
+      events: sources
+        .flatMap((source) => source.slice(0, eventLimit))
+        .sort((a, b) => a.startDate - b.startDate),
+      truncated: sources.some((source) => source.length > eventLimit),
+    };
   },
 });
 

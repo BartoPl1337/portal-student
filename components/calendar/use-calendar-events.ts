@@ -15,7 +15,7 @@ export function useCalendarEvents(scope: "selected" | "today" = "selected") {
     ? monthGridRange(day)
     : { from: start, to: addDays(start, singleDay ? 1 : 7) };
 
-  const events = useQuery(
+  const result = useQuery(
     api.calendar.getCalendar,
     isAuthenticated
       ? {
@@ -26,7 +26,8 @@ export function useCalendarEvents(scope: "selected" | "today" = "selected") {
   );
 
   return {
-    events: events ?? [],
-    isLoading: isLoading || (isAuthenticated && events === undefined),
+    events: result?.events ?? [],
+    truncated: result?.truncated ?? false,
+    isLoading: isLoading || (isAuthenticated && result === undefined),
   };
 }

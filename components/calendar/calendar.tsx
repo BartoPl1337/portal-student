@@ -25,7 +25,7 @@ export default function Calendar() {
   const [zoomed, setZoomed] = useState(false);
   const side = useRef<HTMLElement>(null);
   const calendar = useCalendarView(hidden, selected);
-  const { active, monthly } = calendar;
+  const { active, monthly, truncated } = calendar;
 
   function inspect(entry: CalendarEvent) {
     select(entry._id);
@@ -70,6 +70,12 @@ export default function Calendar() {
         select={select}
         edit={edit}
       />
+      {truncated && (
+        <p role="status" className="mb-3 rounded-xl bg-hover p-3 text-[13px]">
+          Wydarzeń jest zbyt dużo, więc widać tylko część. Wybierz krótszy
+          zakres, np. tydzień lub dzień.
+        </p>
+      )}
       <div
         className={cn(
           "grid min-h-0 flex-1 grid-cols-1 gap-4 min-[850px]:grid-rows-[minmax(0,1fr)]",
