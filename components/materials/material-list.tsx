@@ -3,12 +3,16 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { MaterialRow } from "./material-row";
 import { useFavorites } from "./use-favorites";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 
 export function MaterialList({ courseId }: { courseId?: Id<"courses"> }) {
-  const materials = useQuery(api.courses.getMaterials);
+  const { isAuthenticated } = useConvexAuth();
+  const materials = useQuery(
+    api.courses.getMaterials,
+    isAuthenticated ? {} : "skip",
+  );
   const { favorites } = useFavorites();
   const [query, setQuery] = useState("");
   const [starred, setStarred] = useState(false);

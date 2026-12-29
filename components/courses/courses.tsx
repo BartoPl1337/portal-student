@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { rooms } from "@/components/data/portal-data";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { RoomList } from "./room-list";
 import { RoomDetails } from "./room-details";
@@ -17,7 +17,11 @@ export function Courses({
   showAnnouncement: boolean;
 }) {
   const router = useRouter();
-  const courses = useQuery(api.courses.getCourses);
+  const { isAuthenticated } = useConvexAuth();
+  const courses = useQuery(
+    api.courses.getCourses,
+    isAuthenticated ? {} : "skip",
+  );
   // Preserve bookmarks from the original anchor-based room list.
   useEffect(() => {
     const match = /^#room-(\d+)$/.exec(location.hash);
