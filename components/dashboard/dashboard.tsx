@@ -71,7 +71,7 @@ export default function Dashboard() {
         <Deadlines />
       </div>
       <div className="mt-[21px] flex flex-wrap items-center gap-3.5 border-t border-rule pt-[15px] compact:mt-3 compact:gap-[9px] compact:pt-3 short:mt-2.5 short:pt-2.5 mobile:hidden expanded:[@media(height>760px)]:hidden">
-        <b>Ostatnie pokoje</b>
+        <b>Twoje pokoje</b>
         <Shortcuts />
       </div>
     </>

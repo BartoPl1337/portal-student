@@ -110,12 +110,20 @@ export function calendarRange(entries: CalendarEvent[], fit: boolean) {
   return { start, end: Math.max(start + 6, last) };
 }
 
+export function eventDayAt(timestamp: number) {
+  return format(timestamp, "yyyy-MM-dd", options);
+}
+
+export function eventTimeAt(timestamp: number) {
+  return format(timestamp, "HH:mm", options);
+}
+
 export function eventDay(event: CalendarEvent) {
-  return format(event.startDate, "yyyy-MM-dd", options);
+  return eventDayAt(event.startDate);
 }
 
 export function eventStart(event: CalendarEvent) {
-  return format(event.startDate, "HH:mm", options);
+  return eventTimeAt(event.startDate);
 }
 
 export function eventEnd(event: CalendarEvent) {

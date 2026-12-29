@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { rooms } from "@/components/data/portal-data";
+import { legacyRoomNames } from "@/components/data/portal-data";
 import { useConvexAuth, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { RoomList } from "./room-list";
@@ -25,7 +25,7 @@ export function Courses({
   // Preserve bookmarks from the original anchor-based room list.
   useEffect(() => {
     const match = /^#room-(\d+)$/.exec(location.hash);
-    if (!selected && match && rooms[Number(match[1])])
+    if (!selected && match && legacyRoomNames[Number(match[1])])
       router.replace(`/courses?room=${Number(match[1])}`);
   }, [router, selected]);
 
@@ -35,12 +35,12 @@ export function Courses({
 
   if (selected !== undefined) {
     // Older dashboard links use the index in the original room list.
-    const legacyRoom = /^\d+$/.test(selected)
-      ? rooms[Number(selected)]
+    const legacyName = /^\d+$/.test(selected)
+      ? legacyRoomNames[Number(selected)]
       : undefined;
     const course =
       courses.find((item) => item._id === selected) ??
-      courses.find((item) => item.name === legacyRoom?.name);
+      courses.find((item) => item.name === legacyName);
 
     if (!course) {
       return (

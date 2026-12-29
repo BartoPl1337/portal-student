@@ -1,11 +1,9 @@
 import { paginationOptsValidator } from "convex/server";
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { getCurrentUser } from "./helpers/auth";
 import {
   getUserNames,
   getUserParticipations,
-  isParticipant,
   requireParticipant,
 } from "./helpers/courses";
 
@@ -56,37 +54,44 @@ export const getCourseMaterials = query({
   },
 });
 
-// Favorites are stored in the browser, so unknown ids are skipped.
-export const getMaterialsByIds = query({
-  args: { ids: v.array(v.string()) },
-  handler: async (ctx, { ids }) => {
-    if (ids.length > 200)
-      throw new ConvexError("Zbyt wiele ulubionych materiałów.");
-    const { user } = await getCurrentUser(ctx);
-    const resourceIds = ids.flatMap(
-      (id) => ctx.db.normalizeId("courseResources", id) ?? [],
+export const getLatestUpdates = query({
+  args: {},
+  handler: async (ctx) => {
+    const participants = await getUserParticipations(ctx);
+    const courseIds = [...new Set(participants.map((p) => p.courseId))];
+    const updates = await Promise.all(
+      courseIds.map(async (courseId) => {
+        const course = await ctx.db.get("courses", courseId);
+        if (!course) return [];
+        const [materials, announcements] = await Promise.all([
+          ctx.db
+            .query("courseResources")
+            .withIndex("by_courseId", (q) => q.eq("courseId", courseId))
+            .order("desc")
+            .take(5),
+          ctx.db
+            .query("courseAnnouncements")
+            .withIndex("by_courseId", (q) => q.eq("courseId", courseId))
+            .order("desc")
+            .take(5),
+        ]);
+        return [
+          ...materials,
+          ...announcements.map((item) => ({ ...item, fileUrl: null })),
+        ].map(({ _id, _creationTime, title, fileUrl }) => ({
+          _id,
+          _creationTime,
+          title,
+          fileUrl,
+          courseId,
+          courseName: course.name,
+        }));
+      }),
     );
-    const found = await Promise.all(
-      [...new Set(resourceIds)].map((id) => ctx.db.get("courseResources", id)),
-    );
-    const materials = found.filter((material) => material !== null);
-    const courseIds = [...new Set(materials.map(({ courseId }) => courseId))];
-    const access = new Map(
-      await Promise.all(
-        courseIds.map(
-          async (id) => [id, await isParticipant(ctx, id, user._id)] as const,
-        ),
-      ),
-    );
-    const visible = materials.filter(({ courseId }) => access.get(courseId));
-    const names = await getUserNames(
-      ctx,
-      visible.map((material) => material.uploadedBy),
-    );
-    return visible.map((material) => ({
-      ...material,
-      uploadedByName: names.get(material.uploadedBy),
-    }));
+    return updates
+      .flat()
+      .sort((a, b) => b._creationTime - a._creationTime)
+      .slice(0, 5);
   },
 });
 
