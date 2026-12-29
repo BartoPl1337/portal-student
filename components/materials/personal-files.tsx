@@ -11,6 +11,8 @@ export function PersonalFiles({ owner }: { owner: string }) {
   const { open } = usePortal();
   const [files, setFiles] = useState<Entry[]>();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -19,14 +21,18 @@ export function PersonalFiles({ owner }: { owner: string }) {
         if (active) setFiles(items);
       },
       () => {
-        if (active)
-          toast.error("Nie udało się odczytać plików z przeglądarki.");
+        if (active) setFailed(true);
       },
     );
     return () => {
       active = false;
     };
-  }, [owner]);
+  }, [owner, attempt]);
+
+  function retry() {
+    setFailed(false);
+    setAttempt((previous) => previous + 1);
+  }
 
   async function add(selected: File[]) {
     if (!selected.length || busy || !files) return;
@@ -79,7 +85,16 @@ export function PersonalFiles({ owner }: { owner: string }) {
   return (
     <section>
       <h2 className={sectionHeader}>Moje pliki</h2>
-      <FileUpload ready={!!files} busy={busy} add={add} />
+      {failed ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 py-3">
+          <p className="mr-auto">Nie udało się odczytać plików z przeglądarki.</p>
+          <Button variant="chip" onClick={retry}>
+            Spróbuj ponownie
+          </Button>
+        </div>
+      ) : (
+        <FileUpload ready={!!files} busy={busy} add={add} />
+      )}
       <ul className="mt-2">
         {files?.map((entry) => (
           <PersonalFileRow
