@@ -11,7 +11,7 @@ export function FavoriteButton({
   file: Materials;
   full?: boolean;
 }) {
-  const { favorites, toggle } = useFavorites();
+  const { favorites, toggle, ready } = useFavorites();
   const active = favorites.has(file._id);
   const label = active ? "Usuń z ulubionych" : "Dodaj do ulubionych";
   return (
@@ -22,6 +22,7 @@ export function FavoriteButton({
       }
       title={label}
       aria-label={full ? label : `${label} – ${file.title}`}
+      disabled={!ready}
       onClick={() => toggle(file._id)}
     >
       <Star className={active ? "fill-current" : undefined} />
