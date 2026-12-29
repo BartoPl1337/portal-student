@@ -17,7 +17,8 @@ export const getCalendar = query({
       !Number.isFinite(from) ||
       !Number.isFinite(to) ||
       to <= from ||
-      to - from > 32 * 86400000
+      // Six full weeks in the month view, plus the extra hour when DST ends.
+      to - from > 43 * 86400000
     )
       throw new ConvexError("Nieprawidłowy zakres dat.");
     const participants = await getUserParticipations(ctx, user._id);

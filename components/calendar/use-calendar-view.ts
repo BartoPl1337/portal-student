@@ -43,7 +43,9 @@ export function useCalendarView(hidden: string[], selected: string) {
         eventDay(item) === day && (day !== today || eventStart(item) >= clock),
     ) ??
     entries.find((item) => eventDay(item) === day) ??
-    entries[0];
+    (monthly
+      ? entries.find((item) => eventDay(item).slice(0, 7) === day.slice(0, 7))
+      : entries[0]);
   return { mobile, entries, active, hiddenDays, monthly };
 }
 export type CalendarView = ReturnType<typeof useCalendarView>;
