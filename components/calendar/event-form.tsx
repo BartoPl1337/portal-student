@@ -99,6 +99,7 @@ export function EventForm({
     },
   });
   const selectedDay = useStore(form.store, (state) => state.values.day);
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
   const minStart =
     selectedDay === today
       ? timeAt(Math.min(1439, minutes(clock) + 1))
@@ -109,6 +110,7 @@ export function EventForm({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) return;
         void form.handleSubmit();
       }}
     >
@@ -174,8 +176,12 @@ export function EventForm({
           </form.Field>
         ))}
       </div>
-      <SubmitButton>
-        {entry ? "Zapisz zmiany" : "Dodaj do kalendarza"}
+      <SubmitButton disabled={isSubmitting}>
+        {isSubmitting
+          ? "Zapisywanie…"
+          : entry
+            ? "Zapisz zmiany"
+            : "Dodaj do kalendarza"}
       </SubmitButton>
       {entry?.visibility === "private" && (
         <Button
