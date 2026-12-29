@@ -9,7 +9,7 @@ export async function getCurrentUser(ctx: QueryCtx | MutationCtx) {
     .withIndex("by_userId", (q) => q.eq("userId", user._id))
     .unique();
    if(!profile){
-    throw new ConvexError("Nie zanleziono profilu");
+    throw new ConvexError("Nie znaleziono profilu");
    }
    return {user, profile};
 }
