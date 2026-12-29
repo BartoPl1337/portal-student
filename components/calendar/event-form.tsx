@@ -1,5 +1,4 @@
 "use client";
-import { Button } from "@/components/ui/button";
 import type { CalendarEvent } from "./types";
 import { useState } from "react";
 import { addDays, minutes } from "@/lib/calendar-dates";
@@ -21,6 +20,7 @@ import {
   SubmitButton,
 } from "@/components/shared/portal-form";
 import { usePortal } from "@/components/layout/portal-context";
+import { DeleteEventButton } from "./delete-event-button";
 import { eventSchema } from "./event-schema";
 
 const times = [
@@ -41,7 +41,6 @@ export function EventForm({
 }) {
   const createEvent = useMutation(api.calendar.createEvent);
   const updateEvent = useMutation(api.calendar.updateEvent);
-  const deleteEvent = useMutation(api.calendar.deleteEvent);
   const { setDay, open, today, clock } = usePortal();
   const router = useRouter();
   const [defaultValues] = useState(() => {
@@ -184,21 +183,7 @@ export function EventForm({
             : "Dodaj do kalendarza"}
       </SubmitButton>
       {entry?.visibility === "private" && (
-        <Button
-          variant="chip"
-          type="button"
-
-          onClick={async () => {
-            try {
-              await deleteEvent({ id: entry._id });
-              open(null);
-            } catch {
-              toast.error("Nie udało się usunąć wydarzenia.");
-            }
-          }}
-        >
-          Usuń wydarzenie
-        </Button>
+        <DeleteEventButton id={entry._id} />
       )}
     </form>
   );
