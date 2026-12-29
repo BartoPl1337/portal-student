@@ -27,10 +27,10 @@ export default function Dashboard() {
             {clock}
             <span className="size-[3px] rounded-full bg-current" />
             Pozostałe wydarzenia:{" "}
-            {
-              entries.filter((entry) => !eventIsPast(entry, today, clock))
-                .length
-            }
+            {isLoading
+              ? "…"
+              : entries.filter((entry) => !eventIsPast(entry, today, clock))
+                  .length}
           </div>
         </div>
         <Button
