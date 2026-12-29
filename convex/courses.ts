@@ -1,7 +1,6 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { query } from "./_generated/server";
-import { authComponent } from "./auth";
 import { getCurrentUser } from "./helpers/auth";
 import {
   getUserNames,
@@ -15,25 +14,19 @@ export const getCourses = query({
   handler: async (ctx) => {
     const participants = await getUserParticipations(ctx);
 
-    const courses = await Promise.all(
-      participants.map(async (p) => {
-        const course = await ctx.db.get("courses", p.courseId);
-
-        if (!course) return null;
-
-        const teacher = await authComponent.getAnyUserById(
-          ctx,
-          course.teacherId,
-        );
-        return {
-          ...course,
-          teacherName: teacher?.name ?? "Nieznany prowadzący",
-        };
-      }),
+    const found = await Promise.all(
+      participants.map((p) => ctx.db.get("courses", p.courseId)),
     );
-
     // Zabezpiecznie jak kurs zostanie usuniety a uzytkownik z niego nie
-    return courses.filter((course) => course != null);
+    const courses = found.filter((course) => course !== null);
+    const names = await getUserNames(
+      ctx,
+      courses.map((course) => course.teacherId),
+    );
+    return courses.map((course) => ({
+      ...course,
+      teacherName: names.get(course.teacherId) ?? "Nieznany prowadzący",
+    }));
   },
 });
 
