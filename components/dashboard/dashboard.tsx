@@ -6,6 +6,8 @@ import {
   heading,
 } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
+import { useCalendarEvents } from "@/components/calendar/use-calendar-events";
+import { eventIsPast } from "@/components/calendar/calendar-layout";
 import Link from "next/link";
 import { EventForm } from "@/components/calendar/event-form";
 import { ArrowUpRight, Clock3, Plus } from "lucide-react";
@@ -16,11 +18,9 @@ import { Agenda } from "./agenda";
 import { Deadlines } from "./deadlines";
 
 export default function Dashboard() {
-  const { events, setDay, open, today, clock, todayLabel } = usePortal();
+  const { setDay, open, today, clock, todayLabel } = usePortal();
 
-  const entries = events
-    .filter((entry) => entry.day === today)
-    .sort((first, second) => first.start.localeCompare(second.start));
+  const { events: entries, isLoading } = useCalendarEvents("today");
   return (
     <>
       <div className={cn(heading, "flex items-center gap-2.5")}>
@@ -31,7 +31,10 @@ export default function Dashboard() {
             {clock}
             <span className="size-[3px] rounded-full bg-current" />
             Pozostałe wydarzenia:{" "}
-            {entries.filter((entry) => entry.end > clock).length}
+            {
+              entries.filter((entry) => !eventIsPast(entry, today, clock))
+                .length
+            }
           </div>
         </div>
         <button
@@ -62,7 +65,11 @@ export default function Dashboard() {
               <ArrowUpRight />
             </Link>
           </div>
-          <Agenda entries={entries} />
+          {isLoading ? (
+            <p className="py-6 text-dim">Wczytywanie wydarzeń…</p>
+          ) : (
+            <Agenda entries={entries} />
+          )}
         </div>
         <Deadlines />
       </div>

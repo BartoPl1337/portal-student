@@ -117,11 +117,19 @@ export default defineSchema({
     visibility: v.union(v.literal("private"), v.literal("course")),
     reminderMinutes: v.number().optional(),
   })
-    .index("by_courseId_and_startDate", ["courseId", "startDate"])
-    .index("by_createdBy_and_startDate", ["createdBy", "startDate"]),
+    .index("by_courseId_visibility_startDate", [
+      "courseId",
+      "visibility",
+      "startDate",
+    ])
+    .index("by_createdBy_visibility_startDate", [
+      "createdBy",
+      "visibility",
+      "startDate",
+    ]),
 
   eventParticipants: defineTable({
     userId: v.string(), // Better Auth user ID
     eventId: v.id("calendarEvents"),
-  }),
+  }).index("by_eventId", ["eventId"]),
 });

@@ -10,6 +10,7 @@
 
 import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
+import type * as calendar from "../calendar.js";
 import type * as courses from "../courses.js";
 import type * as helpers_auth from "../helpers/auth.js";
 import type * as helpers_courses from "../helpers/courses.js";
@@ -25,6 +26,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   auth: typeof auth;
+  calendar: typeof calendar;
   courses: typeof courses;
   "helpers/auth": typeof helpers_auth;
   "helpers/courses": typeof helpers_courses;

@@ -24,6 +24,9 @@
   padding: 4px;
   font-size: 12px;
   line-height: 1.4;
+  cursor: pointer;
+}
+.portal-calendar .ec-event.is-editable {
   cursor: grab;
 }
 .portal-calendar .ec-event:is(.is-active, :focus-visible, :hover) {

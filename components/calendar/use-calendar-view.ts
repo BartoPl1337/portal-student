@@ -1,8 +1,9 @@
+import { useCalendarEvents } from "./use-calendar-events";
 import { useSyncExternalStore } from "react";
 import type { Calendar as EC } from "@event-calendar/react";
-import { weekOf } from "@/components/data/portal-data";
+import { weekOf } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
-import { category, eventId } from "./calendar-layout";
+import { category, eventDay, eventStart } from "./calendar-layout";
 
 const mobileQuery = "(width < 850px)";
 function subscribeMobile(refresh: () => void) {
@@ -11,12 +12,9 @@ function subscribeMobile(refresh: () => void) {
   return () => media.removeEventListener("change", refresh);
 }
 
-export function useCalendarView(
-  view: string,
-  hidden: string[],
-  selected: string,
-) {
-  const { day, events, clock } = usePortal();
+export function useCalendarView(hidden: string[], selected: string) {
+  const { day, view, today, clock } = usePortal();
+  const { events } = useCalendarEvents();
   const weekly = view === "Tydzień";
   const monthly = view === "Miesiąc";
   const week = weekOf(day);
@@ -30,24 +28,22 @@ export function useCalendarView(
     () => false,
   );
   const firstVisible = Math.min(week.indexOf(day), 5);
-  const dates = !weekly
-    ? [day]
-    : mobile
-      ? week.slice(firstVisible, firstVisible + 2)
-      : week;
+  const dates =
+    weekly && mobile ? week.slice(firstVisible, firstVisible + 2) : week;
   const hiddenDays = week.flatMap((date, index) =>
     dates.includes(date) ? [] : [((index + 1) % 7) as EC.dayOfWeek],
   );
-  const entries = visible.filter((entry) =>
-    monthly
-      ? entry.day.slice(0, 7) === day.slice(0, 7) || eventId(entry) === selected
-      : dates.includes(entry.day),
-  );
+  const entries = hiddenDays.length
+    ? visible.filter((entry) => dates.includes(eventDay(entry)))
+    : visible;
   const active =
-    entries.find((item) => eventId(item) === selected) ??
-    entries.find((item) => item.day === day && item.start >= clock) ??
-    entries.find((item) => item.day === day) ??
+    entries.find((item) => item._id === selected) ??
+    entries.find(
+      (item) =>
+        eventDay(item) === day && (day !== today || eventStart(item) >= clock),
+    ) ??
+    entries.find((item) => eventDay(item) === day) ??
     entries[0];
-  return { mobile, visible, entries, active, hiddenDays, monthly };
+  return { mobile, entries, active, hiddenDays, monthly };
 }
 export type CalendarView = ReturnType<typeof useCalendarView>;

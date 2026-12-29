@@ -1,4 +1,9 @@
-import { minutes, type Entry } from "@/components/data/portal-data";
+import { minutes } from "@/lib/calendar-dates";
+import type { CalendarEvent } from "./types";
+import { format, parseISO } from "date-fns";
+import { tz } from "@date-fns/tz";
+
+const options = { in: tz("Europe/Warsaw") };
 
 export function timeAt(minute: number) {
   return [Math.floor(minute / 60), minute % 60]
@@ -12,22 +17,51 @@ export const categories = [
   { name: "Wydarzenia uczelniane", color: "light-dark(#632889, #d4a9ff)" },
 ];
 
-export function category(entry: Entry) {
-  return categories[
-    entry.id || entry.sourceId === "pixels"
-      ? 1
-      : entry.room !== undefined
-        ? 0
-        : 2
-  ];
+export function category(event: CalendarEvent) {
+  if (event.visibility === "private") {
+    return categories[1];
+  }
+
+  if (event.type === "lecture") {
+    return categories[0];
+  }
+
+  return categories[2];
 }
 
-export function eventId(entry: Entry) {
-  return entry.id ?? entry.sourceId!;
+export function eventTimestamp(day: string, time: string) {
+  const value = parseISO(day + "T" + time, options);
+  if (format(value, "yyyy-MM-dd'T'HH:mm", options) !== day + "T" + time)
+    throw new Error("Nieprawidłowa godzina w strefie Europe/Warsaw");
+  return value.getTime();
 }
 
-export function linkedEvents(entry: Entry, events: Entry[]) {
-  return events.filter((item) => entry.links?.includes(eventId(item)));
+export function gridDateTime(timestamp: number) {
+  return format(timestamp, "yyyy-MM-dd'T'HH:mm", options);
+}
+
+function eventEndDay(event: CalendarEvent) {
+  return event.endDate === undefined
+    ? undefined
+    : format(event.endDate, "yyyy-MM-dd", options);
+}
+
+export function eventTime(event: CalendarEvent) {
+  const end = eventEnd(event);
+  return end ? eventStart(event) + "–" + end : eventStart(event);
+}
+
+export function eventIsPast(
+  event: CalendarEvent,
+  today: string,
+  clock: string,
+) {
+  const last = event.endDate ?? event.startDate;
+  return format(last, "yyyy-MM-dd HH:mm", options) <= today + " " + clock;
+}
+
+export function eventDetail(event: CalendarEvent) {
+  return [event.description, event.location].filter(Boolean).join(" · ");
 }
 
 export function monthStart(day: string, offset = 0) {
@@ -37,9 +71,17 @@ export function monthStart(day: string, offset = 0) {
 }
 
 // Leave enough room to move an isolated event without stretching it across the day.
-export function calendarRange(entries: Entry[], fit: boolean) {
-  const starts = entries.map((item) => Math.floor(minutes(item.start) / 60));
-  const ends = entries.map((item) => Math.ceil(minutes(item.end) / 60));
+export function calendarRange(entries: CalendarEvent[], fit: boolean) {
+  const starts = entries.map((item) =>
+    Math.floor(minutes(eventStart(item)) / 60),
+  );
+  const ends = entries.map((item, index) => {
+    const end = eventEnd(item);
+    if (!end) return starts[index] + 1;
+    return eventDay(item) === eventEndDay(item)
+      ? Math.ceil(minutes(end) / 60)
+      : 24;
+  });
   if (!fit || !entries.length)
     return { start: Math.min(8, ...starts), end: Math.max(19, ...ends) };
   const first = Math.min(...starts);
@@ -47,4 +89,18 @@ export function calendarRange(entries: Entry[], fit: boolean) {
   const padding = Math.max(0, Math.floor((6 - (last - first)) / 2));
   const start = Math.min(18, Math.max(0, first - padding));
   return { start, end: Math.max(start + 6, last) };
+}
+
+export function eventDay(event: CalendarEvent) {
+  return format(event.startDate, "yyyy-MM-dd", options);
+}
+
+export function eventStart(event: CalendarEvent) {
+  return format(event.startDate, "HH:mm", options);
+}
+
+export function eventEnd(event: CalendarEvent) {
+  return event.endDate === undefined
+    ? undefined
+    : format(event.endDate, "HH:mm", options);
 }

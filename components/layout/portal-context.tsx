@@ -2,7 +2,6 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { authClient } from "@/lib/auth-client";
 import { usePortalTime } from "./use-portal-time";
 import { news } from "@/components/data/portal-data";
-import { useCalendarEvents } from "@/components/calendar/use-calendar-events";
 
 export type Modal = { title: string; body?: ReactNode };
 export function usePortalState(initialTime: number) {
@@ -12,7 +11,10 @@ export function usePortalState(initialTime: number) {
   const [selectedDay, setDay] = useState<string>();
   const [modal, open] = useState<Modal | null>(null);
   const { data: session, isPending: sessionPending } = authClient.useSession();
-  const { events, setEvents } = useCalendarEvents(session?.user.id);
+  const [view, setView] = useState("Tydzień");
+
+  const day = selectedDay ?? time.today;
+
   const customize = () => open({ title: "Wygląd i nawigacja" });
   const notice = ({ title, text, author }: (typeof news)[number]) =>
     open({
@@ -25,14 +27,14 @@ export function usePortalState(initialTime: number) {
       ),
     });
   return {
-    events,
-    setEvents,
+    view,
+    setView,
     done,
     setDone,
     readNotices,
     setReadNotices,
     ...time,
-    day: selectedDay ?? time.today,
+    day,
     setDay,
     modal,
     open,

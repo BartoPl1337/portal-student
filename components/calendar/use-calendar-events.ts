@@ -1,58 +1,34 @@
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { z } from "zod";
-import { schedule, rooms, type Entry } from "@/components/data/portal-data";
+import { useConvexAuth, useQuery } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { usePortal } from "@/components/layout/portal-context";
+import { addDays, weekOf } from "@/lib/calendar-dates";
+import { eventTimestamp, monthStart } from "./calendar-layout";
 
-const storedEvents = z.array(
-  z
-    .object({
-      name: z.string(),
-      detail: z.string(),
-      day: z.iso.date(),
-      start: z.iso.time({ precision: -1 }),
-      end: z.iso.time({ precision: -1 }),
-      id: z.string().optional(),
-      sourceId: z.string().optional(),
-      links: z.array(z.string()).optional(),
-      room: z
-        .number()
-        .int()
-        .min(0)
-        .max(rooms.length - 1)
-        .optional(),
-    })
-    .refine((entry) => entry.start < entry.end),
-);
+export function useCalendarEvents(scope: "selected" | "today" = "selected") {
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const { day, today, view } = usePortal();
+  const selectedDay = scope === "today" ? today : day;
+  const monthly = scope === "selected" && view === "Miesiąc";
+  const singleDay = scope === "today" || view === "Dzień";
+  const from = singleDay
+    ? selectedDay
+    : monthly
+      ? monthStart(day)
+      : weekOf(day)[0];
+  const to = monthly ? monthStart(day, 1) : addDays(from, singleDay ? 1 : 7);
 
-export function useCalendarEvents(userId?: string) {
-  const key = "student-calendar-v1:" + (userId ?? "guest");
-  const [state, setState] = useState({ key: "", events: schedule });
-  useEffect(() => {
-    let events = schedule;
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw)
-        events = storedEvents
-          .parse(JSON.parse(raw))
-          .map((item, index) =>
-            item.id || item.sourceId ? item : { ...schedule[index], ...item },
-          );
-    } catch {
-      toast.error("Nie udało się odczytać zapisanego planu.");
-    }
-    // Synchronize the shared portal state with the current account's browser storage.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState({ key, events });
-  }, [key]);
-  const events = state.key === key ? state.events : schedule;
-  function setEvents(update: (previous: Entry[]) => Entry[]) {
-    const next = update(events);
-    setState({ key, events: next });
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      toast.error("Zmiany będą widoczne tylko do odświeżenia strony.");
-    }
-  }
-  return { events, setEvents };
+  const events = useQuery(
+    api.calendar.getCalendar,
+    isAuthenticated
+      ? {
+          from: eventTimestamp(from, "00:00"),
+          to: eventTimestamp(to, "00:00"),
+        }
+      : "skip",
+  );
+
+  return {
+    events: events ?? [],
+    isLoading: isLoading || (isAuthenticated && events === undefined),
+  };
 }

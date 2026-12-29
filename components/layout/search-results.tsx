@@ -1,16 +1,15 @@
+import { dateLabel } from "@/lib/calendar-dates";
+import { useCalendarEvents } from "@/components/calendar/use-calendar-events";
+import { eventDay, eventStart } from "@/components/calendar/calendar-layout";
 import { field, row } from "@/components/shared/portal-styles";
 import { useState } from "react";
 import Link from "next/link";
-import {
-  dateLabel,
-  navigation,
-  news,
-  rooms,
-} from "@/components/data/portal-data";
+import { navigation, news, rooms } from "@/components/data/portal-data";
 import { usePortal } from "./portal-context";
 
 export function SearchResults() {
-  const { events, setDay } = usePortal();
+  const { setDay } = usePortal();
+  const { events } = useCalendarEvents();
   const [query, setQuery] = useState("");
   const items: { label: string; href: string; day?: string }[] = [
     ...navigation,
@@ -25,9 +24,9 @@ export function SearchResults() {
       href: `/announcements#news-${index}`,
     })),
     ...events.map((entry) => ({
-      label: `${entry.name} · ${dateLabel(entry.day)}, ${entry.start}`,
+      label: `${entry.title} · ${dateLabel(eventDay(entry))}, ${eventStart(entry)}`,
       href: "/calendar",
-      day: entry.day,
+      day: eventDay(entry),
     })),
   ];
   const term = query.trim().toLowerCase();

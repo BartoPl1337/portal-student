@@ -1,30 +1,46 @@
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { toast } from "sonner";
+import type { CalendarEvent } from "@/components/calendar/types";
+import {
+  eventTime,
+  eventDetail,
+  eventDay,
+} from "@/components/calendar/calendar-layout";
 import { chip, primaryButton } from "@/components/shared/portal-styles";
 import Link from "next/link";
-import { dateLabel, type Entry } from "@/components/data/portal-data";
+import { dateLabel } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
 
-export function EventDetails({ entry }: { entry: Entry }) {
-  const { open, setEvents, setDay } = usePortal();
-  const { day, start, end, detail, room, id } = entry;
-
-  function remove() {
-    setEvents((previous) => previous.filter((item) => item.id !== id));
-    open(null);
+export function EventDetails({ entry }: { entry: CalendarEvent }) {
+  const { open, setDay } = usePortal();
+  const deleteEvent = useMutation(api.calendar.deleteEvent);
+  const day = eventDay(entry),
+    detail = eventDetail(entry);
+  async function remove() {
+    try {
+      await deleteEvent({ id: entry._id });
+      open(null);
+    } catch {
+      toast.error("Nie udało się usunąć wydarzenia.");
+    }
   }
-
   return (
     <>
       <p>
-        {dateLabel(day)}, {start}–{end}
+        {dateLabel(day)}, {eventTime(entry)}
         <br />
         {detail}
       </p>
-      {id ? (
+      {entry.visibility === "private" ? (
         <button className={chip} onClick={remove}>
           Usuń własne wydarzenie
         </button>
-      ) : room !== undefined ? (
-        <Link className={primaryButton} href={`/courses?room=${room}`}>
+      ) : entry.courseId ? (
+        <Link
+          className={primaryButton}
+          href={`/courses?room=${entry.courseId}`}
+        >
           Otwórz pokój
         </Link>
       ) : (

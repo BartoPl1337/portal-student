@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { formatDate } from "@/components/data/portal-data";
+import { formatDate } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
 import { useRoomAnnouncement } from "./use-room-announcement";
 import type { Course } from "./types";

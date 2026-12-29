@@ -1,24 +1,36 @@
+import type { CalendarEvent } from "@/components/calendar/types";
+import {
+  eventStart,
+  eventEnd,
+  eventDetail,
+  eventDay,
+  category,
+  eventIsPast,
+} from "@/components/calendar/calendar-layout";
 import { row } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
-import { rooms, minutes, type Entry } from "@/components/data/portal-data";
+import { minutes } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
 import { EventDetails } from "./event-details";
 
-export function Agenda({ entries }: { entries: Entry[] }) {
+export function Agenda({ entries }: { entries: CalendarEvent[] }) {
   const { open, today, clock } = usePortal();
   const next = entries.find(
-    (entry) => entry.day === today && entry.start >= clock,
+    (entry) => eventDay(entry) === today && eventStart(entry) >= clock,
   );
   if (!entries.length)
     return <p className="py-6 text-dim">Brak wydarzeń na ten dzień.</p>;
-  return entries.map((entry, index) => {
-    const { day, start, end, name, detail, room, id } = entry;
-    const past = day < today || (day === today && end <= clock);
+  return entries.map((entry) => {
+    const start = eventStart(entry),
+      end = eventEnd(entry);
+    const name = entry.title,
+      detail = eventDetail(entry);
+    const past = eventIsPast(entry, today, clock);
     const upcoming = entry === next;
     return (
       <button
-        key={id ?? index}
+        key={entry._id}
         onClick={() =>
           open({ title: name, body: <EventDetails entry={entry} /> })
         }
@@ -32,7 +44,7 @@ export function Agenda({ entries }: { entries: Entry[] }) {
       >
         <time className="w-[49px] flex-none font-[570] tabular-nums mobile:w-[42px]">
           {start}
-          <small>{end}</small>
+          {end && <small>{end}</small>}
         </time>
         <span
           className={cn(
@@ -41,12 +53,12 @@ export function Agenda({ entries }: { entries: Entry[] }) {
           )}
           style={
             {
-              "--tone": room === undefined ? "#e4a462" : rooms[room].tone,
+              "--tone": category(entry).color,
             } as React.CSSProperties
           }
         >
           <b>{name}</b>
-          <small>{detail}</small>
+          {detail && <small>{detail}</small>}
         </span>
         {upcoming ? (
           <strong className="rounded-2xl bg-active px-2.5 py-[5px] text-[13px] font-semibold whitespace-nowrap text-accent compact:px-1.5 compact:py-1 compact:text-[12px] mobile:w-10 mobile:bg-transparent mobile:p-0 mobile:text-[11px] mobile:whitespace-normal">

@@ -39,7 +39,7 @@ export const getMaterials = query({
         return ctx.db
           .query("courseResources")
           .withIndex("by_courseId", (q) => q.eq("courseId", p.courseId))
-          .take(30);
+          .take(100);
       }),
     );
 

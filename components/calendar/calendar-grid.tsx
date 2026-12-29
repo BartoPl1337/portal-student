@@ -1,3 +1,7 @@
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { toast } from "sonner";
+import type { CalendarEvent } from "./types";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   EventCalendar,
@@ -6,9 +10,15 @@ import {
   Interaction,
   type Calendar as EC,
 } from "@event-calendar/react";
-import { calendarRange, timeAt, category, eventId } from "./calendar-layout";
+import {
+  eventTimestamp,
+  gridDateTime,
+  calendarRange,
+  timeAt,
+  category,
+} from "./calendar-layout";
 import type { CalendarView } from "./use-calendar-view";
-import type { Entry } from "@/components/data/portal-data";
+
 import { usePortal } from "@/components/layout/portal-context";
 import { EventTile } from "./event-tile";
 
@@ -25,24 +35,20 @@ function withinDay({ event }: EC.EventDropInfo | EC.EventResizeInfo) {
 }
 
 export function CalendarGrid({
-  view,
   zoomed,
   calendar,
   inspect,
   edit,
   select,
-  setView,
 }: {
-  view: string;
   zoomed: boolean;
   calendar: CalendarView;
-  inspect: (entry: Entry) => void;
+  inspect: (entry: CalendarEvent) => void;
   edit: (date: string, minute?: number) => void;
   select: (id: string) => void;
-  setView: (view: string) => void;
 }) {
-  const { mobile, entries, visible, active, hiddenDays, monthly } = calendar;
-  const { events, setEvents, day, setDay } = usePortal();
+  const { mobile, entries, active, hiddenDays, monthly } = calendar;
+  const { view, setView, day, setDay, today, clock } = usePortal();
   const [height, setHeight] = useState(0);
   const viewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -62,17 +68,29 @@ export function CalendarGrid({
     : fit
       ? Math.max(18, fittedHour)
       : Math.max(82, fittedHour * 1.5);
-  function change({ event }: EC.EventDropInfo | EC.EventResizeInfo) {
-    const start = event.start.toTimeString().slice(0, 5);
-    const end = event.end.toTimeString().slice(0, 5);
-    setEvents((prev) =>
-      prev.map((item) =>
-        eventId(item) === event.id
-          ? { ...item, day: localDay(event.start), start, end }
-          : item,
-      ),
-    );
-    select(String(event.id));
+  const updateEvent = useMutation(api.calendar.updateEvent);
+  async function change({
+    event,
+    revert,
+  }: EC.EventDropInfo | EC.EventResizeInfo) {
+    const item = entries.find((item) => item._id === event.id);
+    if (item?.visibility !== "private") return revert();
+    const day = localDay(event.start);
+    try {
+      await updateEvent({
+        id: item._id,
+        startDate: eventTimestamp(day, event.start.toTimeString().slice(0, 5)),
+        endDate:
+          item.endDate === undefined &&
+          event.start.getTime() === event.end.getTime()
+            ? undefined
+            : eventTimestamp(day, event.end.toTimeString().slice(0, 5)),
+      });
+      select(item._id);
+    } catch {
+      revert();
+      toast.error("Nie udało się zmienić terminu.");
+    }
   }
   return (
     <div ref={viewport} className="min-h-0 min-[850px]:flex-1">
@@ -89,7 +107,7 @@ export function CalendarGrid({
         height={mobile ? "auto" : "100%"}
         dayMaxEvents={monthly && !mobile}
         moreLinkContent={({ num }) => `+${num} więcej`}
-        hiddenDays={weekly ? hiddenDays : []}
+        hiddenDays={hiddenDays}
         highlightedDates={[day]}
         allDaySlot={false}
         slotMinTime={timeAt(range.start * 60)}
@@ -98,10 +116,13 @@ export function CalendarGrid({
         slotHeight={hourHeight}
         snapDuration="00:15"
         slotEventOverlap={false}
-        editable
-        eventDurationEditable={!monthly}
         eventLongPressDelay={300}
-        dragConstraint={withinDay}
+        dragConstraint={(info) =>
+          withinDay(info) &&
+          (localDay(info.event.start) > today ||
+            (localDay(info.event.start) === today &&
+              info.event.start.toTimeString().slice(0, 5) > clock))
+        }
         resizeConstraint={withinDay}
         eventDrop={change}
         eventResize={change}
@@ -112,28 +133,38 @@ export function CalendarGrid({
             select("");
           } else edit(localDay(date), date.getHours() * 60 + date.getMinutes());
         }}
-        events={visible.map((item) => ({
-          id: eventId(item),
-          title: item.name,
-          start: item.day + "T" + item.start,
-          end: item.day + "T" + item.end,
-          textColor: category(item).color,
-          backgroundColor: `color-mix(in srgb, ${category(item).color} 19%, var(--base))`,
-          classNames: item === active ? ["is-active"] : [],
-          extendedProps: { item },
-        }))}
-        eventClick={({ event }) => inspect(event.extendedProps.item as Entry)}
+        events={entries.map((item) => {
+          const editable = item.visibility === "private";
+          const { color } = category(item);
+          return {
+            id: item._id,
+            editable,
+            durationEditable: !monthly && editable,
+            title: item.title,
+            start: gridDateTime(item.startDate),
+            // The grid represents a point in time with equal start and end.
+            end: gridDateTime(item.endDate ?? item.startDate),
+            textColor: color,
+            backgroundColor: `color-mix(in srgb, ${color} 19%, var(--base))`,
+            classNames: [
+              item === active ? "is-active" : "",
+              editable ? "is-editable" : "",
+            ].filter(Boolean),
+            extendedProps: { item },
+          };
+        })}
+        eventClick={({ event }) =>
+          inspect(event.extendedProps.item as CalendarEvent)
+        }
         eventContent={({ event }) => (
           <EventTile
-            item={event.extendedProps.item as Entry}
+            item={event.extendedProps.item as CalendarEvent}
             start={event.start}
             end={event.end}
             hourHeight={hourHeight}
-            weekly={weekly}
             monthly={monthly}
             mobile={mobile}
             fit={fit}
-            events={events}
           />
         )}
       />

@@ -1,9 +1,21 @@
 "use client";
 
-import { revalidateLogic, useForm } from "@tanstack/react-form";
-import Link from "next/link";
+import type { CalendarEvent } from "./types";
+import { useState } from "react";
+import { addDays, minutes } from "@/lib/calendar-dates";
+import { revalidateLogic, useForm, useStore } from "@tanstack/react-form";
+import { ConvexError } from "convex/values";
+import { useMutation } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { toast } from "sonner";
+import {
+  eventStart,
+  eventEnd,
+  eventTimestamp,
+  timeAt,
+} from "./calendar-layout";
 import { useRouter } from "next/navigation";
-import { type Entry } from "@/components/data/portal-data";
+
 import {
   PortalField,
   PortalInput,
@@ -25,37 +37,74 @@ export function EventForm({
   end = "16:45",
 }: {
   day: string;
-  entry?: Entry;
+  entry?: CalendarEvent;
   start?: string;
   end?: string;
 }) {
-  const { setEvents, setDay, open, today } = usePortal();
+  const createEvent = useMutation(api.calendar.createEvent);
+  const updateEvent = useMutation(api.calendar.updateEvent);
+  const deleteEvent = useMutation(api.calendar.deleteEvent);
+  const { setDay, open, today, clock } = usePortal();
   const router = useRouter();
-  const form = useForm({
-    defaultValues: {
-      name: entry?.name ?? "",
-      day,
-      start: entry?.start ?? start,
-      end: entry?.end ?? end,
-    },
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: eventSchema },
-    onSubmit: ({ value }) => {
-      const updated = {
-        ...(entry ?? { id: crypto.randomUUID(), detail: "Własne wydarzenie" }),
-        ...value,
-        name: value.name.trim(),
+  const [defaultValues] = useState(() => {
+    if (entry)
+      return {
+        name: entry.title,
+        day,
+        start: eventStart(entry),
+        end: eventEnd(entry) ?? "",
       };
-      setEvents((previous) =>
-        entry
-          ? previous.map((item) => (item === entry ? updated : item))
-          : [...previous, updated],
-      );
+    if (day === today && start <= clock) {
+      const next = (Math.floor(minutes(clock) / 15) + 1) * 15;
+      if (next >= 1440)
+        return { name: "", day: addDays(day, 1), start: "00:00", end: "00:45" };
+      return {
+        name: "",
+        day,
+        start: timeAt(next),
+        end: timeAt(Math.min(1439, next + 45)),
+      };
+    }
+    return { name: "", day, start, end };
+  });
+  const form = useForm({
+    defaultValues,
+    validationLogic: revalidateLogic(),
+    validators: {
+      onDynamic: eventSchema(today, clock, entry ? defaultValues : undefined),
+    },
+    onSubmit: async ({ value }) => {
+      try {
+        const data = {
+          title: value.name.trim(),
+          startDate:
+            entry && value.day === day && value.start === defaultValues.start
+              ? entry.startDate
+              : eventTimestamp(value.day, value.start),
+          endDate: value.end ? eventTimestamp(value.day, value.end) : undefined,
+        };
+        if (entry) await updateEvent({ ...data, id: entry._id });
+        else if (data.endDate !== undefined)
+          await createEvent({ ...data, endDate: data.endDate });
+        else return;
+      } catch (error) {
+        toast.error(
+          error instanceof ConvexError
+            ? error.data
+            : "Nie udało się zapisać wydarzenia. Sprawdź datę i godziny.",
+        );
+        return;
+      }
       setDay(value.day);
       open(null);
       if (value.day !== today) router.push("/calendar");
     },
   });
+  const selectedDay = useStore(form.store, (state) => state.values.day);
+  const minStart =
+    selectedDay === today
+      ? timeAt(Math.min(1439, minutes(clock) + 1))
+      : undefined;
   return (
     <form
       className="flex flex-col gap-3.5"
@@ -65,19 +114,6 @@ export function EventForm({
         void form.handleSubmit();
       }}
     >
-      {entry && !entry.id && (
-        <div className="flex items-center justify-between gap-2 text-sm text-dim">
-          {entry.detail}
-          {entry.room !== undefined && (
-            <Link
-              className="rounded-lg p-1 text-accent"
-              href={`/courses?room=${entry.room}`}
-            >
-              Otwórz pokój
-            </Link>
-          )}
-        </div>
-      )}
       <form.Field name="name">
         {(field) => (
           <PortalField name={field.name} label="Nazwa" meta={field.state.meta}>
@@ -103,6 +139,7 @@ export function EventForm({
               <PortalInput
                 {...props}
                 type="date"
+                min={entry && day < today ? day : today}
                 required
                 value={field.state.value}
                 onBlur={field.handleBlur}
@@ -125,7 +162,10 @@ export function EventForm({
                   <PortalInput
                     {...props}
                     type="time"
-                    required
+                    min={name === "start" ? minStart : undefined}
+                    required={
+                      name === "start" || !entry || entry.endDate !== undefined
+                    }
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
@@ -136,17 +176,20 @@ export function EventForm({
           </form.Field>
         ))}
       </div>
-      <small>Zmiany zapisują się w tej przeglądarce.</small>
       <SubmitButton>
         {entry ? "Zapisz zmiany" : "Dodaj do kalendarza"}
       </SubmitButton>
-      {entry?.id && (
+      {entry?.visibility === "private" && (
         <button
           type="button"
           className={chip}
-          onClick={() => {
-            setEvents((prev) => prev.filter((item) => item !== entry));
-            open(null);
+          onClick={async () => {
+            try {
+              await deleteEvent({ id: entry._id });
+              open(null);
+            } catch {
+              toast.error("Nie udało się usunąć wydarzenia.");
+            }
           }}
         >
           Usuń wydarzenie

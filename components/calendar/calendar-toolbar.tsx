@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { CalendarTitle } from "./calendar-title";
 import { CalendarFilters } from "./calendar-filters";
 import { monthStart } from "./calendar-layout";
-import { addDays } from "@/components/data/portal-data";
+import { addDays } from "@/lib/calendar-dates";
 import {
   chip,
   iconButton,
@@ -22,8 +22,6 @@ import {
 import { usePortal } from "@/components/layout/portal-context";
 
 export function CalendarToolbar({
-  view,
-  setView,
   hidden,
   hide,
   zoomed,
@@ -33,8 +31,6 @@ export function CalendarToolbar({
   select,
   edit,
 }: {
-  view: string;
-  setView: (value: string) => void;
   hidden: string[];
   hide: (value: string[]) => void;
   zoomed: boolean;
@@ -44,7 +40,7 @@ export function CalendarToolbar({
   select: (id: string) => void;
   edit: (day: string) => void;
 }) {
-  const { day, setDay, today } = usePortal();
+  const { day, setDay, today, view, setView } = usePortal();
   const [filters, showFilters] = useState(false);
   const weekly = view === "Tydzień";
   const monthly = view === "Miesiąc";

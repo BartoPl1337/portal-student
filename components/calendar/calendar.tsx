@@ -1,14 +1,15 @@
 "use client";
 
+import type { CalendarEvent } from "./types";
+import { usePortal } from "@/components/layout/portal-context";
+import { toast } from "sonner";
 import { useRef, useState } from "react";
 import { useCalendarView } from "./use-calendar-view";
 import { cn } from "@/lib/utils";
-import { timeAt, eventId } from "./calendar-layout";
+import { timeAt } from "./calendar-layout";
 import { EventForm } from "./event-form";
-import type { Entry } from "@/components/data/portal-data";
 import { CalendarLegend } from "./calendar-legend";
 import { CalendarDetails } from "./calendar-details";
-import { usePortal } from "@/components/layout/portal-context";
 import { CalendarToolbar } from "./calendar-toolbar";
 import { CalendarGrid } from "./calendar-grid";
 import { WeekPicker } from "./week-picker";
@@ -17,33 +18,42 @@ import "@event-calendar/react/index.css";
 import "./calendar.css";
 
 export default function Calendar() {
-  const { open } = usePortal();
-  const [view, setView] = useState("Tydzień");
+  const { open, today, clock } = usePortal();
   const [selected, select] = useState("");
   const [hidden, hide] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const side = useRef<HTMLElement>(null);
-  const calendar = useCalendarView(view, hidden, selected);
+  const calendar = useCalendarView(hidden, selected);
   const { active, monthly } = calendar;
 
-  function inspect(entry: Entry) {
-    select(eventId(entry));
+  function inspect(entry: CalendarEvent) {
+    select(entry._id);
     if (!side.current?.offsetWidth)
       open({
         title: "Szczegóły",
-        body: <CalendarDetails id={eventId(entry)} />,
+        body: <CalendarDetails id={entry._id} />,
       });
   }
 
-  function edit(date: string, minute = 16 * 60) {
+  function edit(date: string, minute?: number) {
+    if (date < today) {
+      toast.error("Wybierz dzisiejszą lub późniejszą datę.");
+      return;
+    }
+    if (date === today && minute !== undefined && timeAt(minute) <= clock) {
+      toast.error("Wybierz późniejszą godzinę rozpoczęcia.");
+      return;
+    }
     open({
       title: "Nowe wydarzenie",
       body: (
         <EventForm
           day={date}
-          start={timeAt(minute)}
-          end={timeAt(Math.min(1439, minute + 60))}
+          start={minute === undefined ? undefined : timeAt(minute)}
+          end={
+            minute === undefined ? "17:00" : timeAt(Math.min(1439, minute + 60))
+          }
         />
       ),
     });
@@ -51,8 +61,6 @@ export default function Calendar() {
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
       <CalendarToolbar
-        view={view}
-        setView={setView}
         hidden={hidden}
         hide={hide}
         zoomed={zoomed}
@@ -71,13 +79,11 @@ export default function Calendar() {
         <div className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-rule bg-(--base)/20">
           {!monthly && <WeekPicker select={select} />}
           <CalendarGrid
-            view={view}
             zoomed={zoomed}
             calendar={calendar}
             inspect={inspect}
             edit={edit}
             select={select}
-            setView={setView}
           />
         </div>
         <aside
@@ -87,10 +93,7 @@ export default function Calendar() {
             !collapsed && "@min-[900px]:block",
           )}
         >
-          <CalendarDetails
-            key={active && eventId(active)}
-            id={active ? eventId(active) : ""}
-          />
+          <CalendarDetails id={active?._id} />
           <CalendarLegend />
         </aside>
       </div>

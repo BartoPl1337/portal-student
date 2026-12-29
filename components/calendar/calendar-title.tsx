@@ -1,4 +1,4 @@
-import { formatDate, dateLabel, weekOf } from "@/components/data/portal-data";
+import { formatDate, dateLabel, weekOf } from "@/lib/calendar-dates";
 
 export function CalendarTitle({ view, day }: { view: string; day: string }) {
   const weekly = view === "Tydzień";

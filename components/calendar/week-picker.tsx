@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { dateLabel, formatDate, weekOf } from "@/components/data/portal-data";
+import { dateLabel, formatDate, weekOf } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
 
 export function WeekPicker({ select }: { select: (id: string) => void }) {
