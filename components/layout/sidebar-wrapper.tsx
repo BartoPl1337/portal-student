@@ -75,6 +75,27 @@ export default function SidebarWrapper({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   });
+  if (state.sessionFailed) {
+    return (
+      <div
+        id="studio"
+        className={cn(portal, "grid h-dvh place-items-center p-5")}
+        style={style}
+        data-light={prefs.light}
+        data-wall={prefs.wall}
+      >
+        <main role="alert" className={cn(panel, "max-w-md p-6")}>
+          <h1 className="text-xl">Nie udało się potwierdzić sesji</h1>
+          <p className="my-4 text-dim">
+            Sprawdź połączenie i spróbuj ponownie.
+          </p>
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            Spróbuj ponownie
+          </Button>
+        </main>
+      </div>
+    );
+  }
   return (
     <Portal.Provider value={state}>
       <div
@@ -90,7 +111,7 @@ export default function SidebarWrapper({
           <AppSidebar
             wide={prefs.wide}
             toggle={toggle}
-            name={user?.name || "Jan Kowalski"}
+            name={user?.name ?? ""}
             more={() =>
               open({
                 title: "Więcej",

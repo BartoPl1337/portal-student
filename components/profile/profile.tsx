@@ -12,30 +12,16 @@ export default function ProfilePage() {
   return (
     <>
       <h1 className={heading}>Mój profil</h1>
-      <h2>{user?.name || "Jan Kowalski"}</h2>
-      <small>{user?.email || "Informatyka · Grupa 2"}</small>
+      <h2>{user?.name ?? "Ładowanie profilu…"}</h2>
+      <small>{user?.email}</small>
       <Link className={row} href="/settings">
         Ustawienia
       </Link>
-      {user ? (
-        <Button
-          variant="row"
-
-          onClick={() =>
-            authClient.signOut({
-              fetchOptions: {
-                onSuccess: () => window.location.assign("/login"),
-              },
-            })
-          }
-        >
+      {user && (
+        <Button variant="row" onClick={() => authClient.signOut()}>
           <LogOut />
           Wyloguj się
         </Button>
-      ) : (
-        <Link className={row} href="/login">
-          Zaloguj się
-        </Link>
       )}
     </>
   );
