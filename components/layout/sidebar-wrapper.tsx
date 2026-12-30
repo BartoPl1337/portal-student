@@ -18,6 +18,7 @@ import { usePreferences } from "@/components/settings/use-preferences";
 import { Portal, usePortalState } from "./portal-context";
 import { Dialog } from "./dialog";
 import { SearchResults } from "./search-results";
+import { LatestRoomNotice } from "./latest-room-notice";
 
 export default function SidebarWrapper({
   children,
@@ -46,9 +47,7 @@ export default function SidebarWrapper({
           <Link className={row} href="/messages">
             Nieprzeczytane wiadomości: {unreadMessages}
           </Link>
-          <Link href="/courses?room=0" className={row}>
-            Algorytmy · 2 nowe pliki
-          </Link>
+          <LatestRoomNotice />
           <Button variant="row" onClick={() => notice(news[0])}>
             {news[0].title}
           </Button>
@@ -59,6 +58,7 @@ export default function SidebarWrapper({
     function shortcut(event: KeyboardEvent) {
       if (
         modal ||
+        document.querySelector("dialog[open]") ||
         !(event.ctrlKey || event.metaKey) ||
         (event.target as Element).matches("input,select,textarea")
       )
@@ -75,6 +75,27 @@ export default function SidebarWrapper({
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   });
+  if (state.sessionFailed) {
+    return (
+      <div
+        id="studio"
+        className={cn(portal, "grid h-dvh place-items-center p-5")}
+        style={style}
+        data-light={prefs.light}
+        data-wall={prefs.wall}
+      >
+        <main role="alert" className={cn(panel, "max-w-md p-6")}>
+          <h1 className="text-xl">Nie udało się potwierdzić sesji</h1>
+          <p className="my-4 text-dim">
+            Sprawdź połączenie i spróbuj ponownie.
+          </p>
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            Spróbuj ponownie
+          </Button>
+        </main>
+      </div>
+    );
+  }
   return (
     <Portal.Provider value={state}>
       <div
@@ -90,7 +111,7 @@ export default function SidebarWrapper({
           <AppSidebar
             wide={prefs.wide}
             toggle={toggle}
-            name={user?.name || "Jan Kowalski"}
+            name={user?.name ?? ""}
             more={() =>
               open({
                 title: "Więcej",
@@ -127,7 +148,12 @@ export default function SidebarWrapper({
           </main>
         </div>
         {modal && (
-          <Dialog key={modal.title} modal={modal} close={close}>
+          <Dialog
+            key={modal.title}
+            title={modal.title}
+            preferences={!modal.body}
+            close={close}
+          >
             {modal.body ?? <PreferencesPanel {...preferences} close={close} />}
           </Dialog>
         )}

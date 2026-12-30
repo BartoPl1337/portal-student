@@ -39,16 +39,14 @@ export function CalendarGrid({
   calendar,
   inspect,
   edit,
-  select,
 }: {
   zoomed: boolean;
   calendar: CalendarView;
   inspect: (entry: CalendarEvent) => void;
   edit: (date: string, minute?: number) => void;
-  select: (id: string) => void;
 }) {
-  const { mobile, entries, active, hiddenDays, monthly } = calendar;
-  const { view, setView, day, setDay, today, clock } = usePortal();
+  const { mobile, entries, isLoading, active, hiddenDays, monthly } = calendar;
+  const { view, setView, day, setDay, today, clock, select } = usePortal();
   const [height, setHeight] = useState(0);
   const viewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -61,7 +59,15 @@ export function CalendarGrid({
   const weekly = view === "Tydzień";
 
   const fit = !mobile && !zoomed;
-  const range = calendarRange(entries, fit);
+  const loadedRange = calendarRange(entries, fit);
+  // Keep the visible hours while the next week loads, so the grid does not jump.
+  const [lastRange, setLastRange] = useState(loadedRange);
+  if (
+    !isLoading &&
+    (lastRange.start !== loadedRange.start || lastRange.end !== loadedRange.end)
+  )
+    setLastRange(loadedRange);
+  const range = isLoading ? lastRange : loadedRange;
   const fittedHour = Math.floor(height / (range.end - range.start));
   const hourHeight = mobile
     ? 51
@@ -93,7 +99,19 @@ export function CalendarGrid({
     }
   }
   return (
-    <div ref={viewport} className="min-h-0 min-[850px]:flex-1">
+    <div
+      ref={viewport}
+      aria-busy={isLoading}
+      className="relative min-h-0 min-[850px]:flex-1"
+    >
+      {isLoading && (
+        <p
+          role="status"
+          className="pointer-events-none absolute top-2 right-3 z-20 rounded-full border border-rule bg-solid px-3 py-1 text-[12px] text-dim"
+        >
+          Wczytywanie wydarzeń…
+        </p>
+      )}
       <EventCalendar
         className="portal-calendar min-[850px]:h-full"
         plugins={[TimeGrid, DayGrid, Interaction]}
@@ -130,7 +148,6 @@ export function CalendarGrid({
           if (monthly) {
             setDay(localDay(date));
             setView("Dzień");
-            select("");
           } else edit(localDay(date), date.getHours() * 60 + date.getMinutes());
         }}
         events={entries.map((item) => {

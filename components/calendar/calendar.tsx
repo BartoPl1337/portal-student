@@ -10,6 +10,7 @@ import { timeAt } from "./calendar-layout";
 import { EventForm } from "./event-form";
 import { CalendarLegend } from "./calendar-legend";
 import { CalendarDetails } from "./calendar-details";
+import { EventPreview } from "./event-preview";
 import { CalendarToolbar } from "./calendar-toolbar";
 import { CalendarGrid } from "./calendar-grid";
 import { WeekPicker } from "./week-picker";
@@ -18,21 +19,19 @@ import "@event-calendar/react/index.css";
 import "./calendar.css";
 
 export default function Calendar() {
-  const { open, today, clock } = usePortal();
-  const [selected, select] = useState("");
-  const [hidden, hide] = useState<string[]>([]);
+  const { open, today, clock, select } = usePortal();
   const [collapsed, setCollapsed] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const side = useRef<HTMLElement>(null);
-  const calendar = useCalendarView(hidden, selected);
-  const { active, monthly } = calendar;
+  const calendar = useCalendarView();
+  const { active, monthly, truncated } = calendar;
 
   function inspect(entry: CalendarEvent) {
     select(entry._id);
     if (!side.current?.offsetWidth)
       open({
         title: "Szczegóły",
-        body: <CalendarDetails id={entry._id} />,
+        body: <EventPreview id={entry._id} />,
       });
   }
 
@@ -61,15 +60,19 @@ export default function Calendar() {
   return (
     <div className="@container flex min-h-0 flex-1 flex-col">
       <CalendarToolbar
-        hidden={hidden}
-        hide={hide}
         zoomed={zoomed}
         setZoomed={setZoomed}
         collapsed={collapsed}
         setCollapsed={setCollapsed}
-        select={select}
         edit={edit}
       />
+      {truncated && (
+        <p role="status" className="mb-3 rounded-xl bg-hover p-3 text-[13px]">
+          {calendar.coursesTruncated
+            ? "Plan jest niepełny. Obejmuje tylko część Twoich kursów."
+            : "Widać tylko część wydarzeń. Pozostałe możesz znaleźć w wyszukiwarce portalu."}
+        </p>
+      )}
       <div
         className={cn(
           "grid min-h-0 flex-1 grid-cols-1 gap-4 min-[850px]:grid-rows-[minmax(0,1fr)]",
@@ -77,13 +80,12 @@ export default function Calendar() {
         )}
       >
         <div className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-rule bg-(--base)/20">
-          {!monthly && <WeekPicker select={select} />}
+          {!monthly && <WeekPicker />}
           <CalendarGrid
             zoomed={zoomed}
             calendar={calendar}
             inspect={inspect}
             edit={edit}
-            select={select}
           />
         </div>
         <aside
@@ -93,7 +95,7 @@ export default function Calendar() {
             !collapsed && "@min-[900px]:block",
           )}
         >
-          <CalendarDetails id={active?._id} />
+          <CalendarDetails entry={active} isLoading={calendar.isLoading} />
           <CalendarLegend />
         </aside>
       </div>

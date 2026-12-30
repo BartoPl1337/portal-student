@@ -59,7 +59,12 @@ export default defineSchema({
     title: v.string(),
     description: v.string().optional(),
     fileUrl: v.string(), // TODO zmienic na convex storage
-  }).index("by_courseId", ["courseId"]),
+  })
+    .index("by_courseId", ["courseId"])
+    .searchIndex("search_title", {
+      searchField: "title",
+      filterFields: ["courseId"],
+    }),
 
   courseAnnouncements: defineTable({
     courseId: v.id("courses"),
@@ -78,7 +83,9 @@ export default defineSchema({
   favoriteResources: defineTable({
     resourceId: v.id("courseResources"),
     userId: v.string(),
-  }).index("by_userId_and_resourceId", ["userId", "resourceId"]),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_userId_and_resourceId", ["userId", "resourceId"]),
 
   grades: defineTable({
     courseId: v.id("courses"),
@@ -126,7 +133,11 @@ export default defineSchema({
       "createdBy",
       "visibility",
       "startDate",
-    ]),
+    ])
+    .searchIndex("search_title", {
+      searchField: "title",
+      filterFields: ["courseId", "createdBy", "visibility"],
+    }),
 
   eventParticipants: defineTable({
     userId: v.string(), // Better Auth user ID

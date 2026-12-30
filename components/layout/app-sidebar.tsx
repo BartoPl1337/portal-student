@@ -78,7 +78,7 @@ export function AppSidebar({
         >
           <div className="min-h-0 min-w-0 overflow-hidden">
             <small className="mx-3 mt-0 mb-[7px] whitespace-nowrap">
-              Ostatnie pokoje
+              Twoje pokoje
             </small>
             <Shortcuts sidebar />
           </div>

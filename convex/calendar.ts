@@ -1,57 +1,112 @@
 import { ConvexError, v } from "convex/values";
 import schema from "./schema";
 import type { Id } from "./_generated/dataModel";
-import { mutation, type MutationCtx, query } from "./_generated/server";
+import {
+  mutation,
+  type MutationCtx,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
 import { getCurrentUser } from "./helpers/auth";
-import { getUserParticipations } from "./helpers/courses";
+import { getUserCourses, isParticipant } from "./helpers/courses";
 
-export const getCalendar = query({
-  args: {
-    from: v.number(),
-    to: v.number(),
-  },
-  returns: v.array(schema.doc("calendarEvents")),
-  handler: async (ctx, { from, to }) => {
-    const { user } = await getCurrentUser(ctx);
-    if (
-      !Number.isFinite(from) ||
-      !Number.isFinite(to) ||
-      to <= from ||
-      // Six full weeks in the month view, plus the extra hour when DST ends.
-      to - from > 43 * 86400000
+// Limit for the user's own events and for each course.
+const eventLimit = 100;
+const maxReturnedEvents = 8192; // Convex array limit, across all sources.
+const rangeArgs = { from: v.number(), to: v.number() };
+
+async function loadCalendar(
+  ctx: QueryCtx,
+  { from, to }: { from: number; to: number },
+) {
+  const { user } = await getCurrentUser(ctx);
+  if (
+    !Number.isFinite(from) ||
+    !Number.isFinite(to) ||
+    to <= from ||
+    // Six full weeks in the month view, plus the extra hour when DST ends.
+    to - from > 43 * 86400000
+  )
+    throw new ConvexError("Nieprawidłowy zakres dat.");
+  const { courses, truncated: coursesTruncated } = await getUserCourses(
+    ctx,
+    user._id,
+  );
+  const privateEvents = await ctx.db
+    .query("calendarEvents")
+    .withIndex("by_createdBy_visibility_startDate", (q) =>
+      q
+        .eq("createdBy", user._id)
+        .eq("visibility", "private")
+        .gte("startDate", from)
+        .lt("startDate", to),
     )
-      throw new ConvexError("Nieprawidłowy zakres dat.");
-    const participants = await getUserParticipations(ctx, user._id);
-    const privateEvents = await ctx.db
-      .query("calendarEvents")
-      .withIndex("by_createdBy_visibility_startDate", (q) =>
-        q
-          .eq("createdBy", user._id)
-          .eq("visibility", "private")
-          .gte("startDate", from)
-          .lt("startDate", to),
-      )
-      .take(100);
-    const courseEvents = await Promise.all(
-      Array.from(new Set(participants.map((p) => p.courseId)), (courseId) =>
-        ctx.db
-          .query("calendarEvents")
-          .withIndex("by_courseId_visibility_startDate", (q) =>
-            q
-              .eq("courseId", courseId)
-              .eq("visibility", "course")
-              .gte("startDate", from)
-              .lt("startDate", to),
-          )
-          .take(100),
-      ),
-    );
-    const events = [...courseEvents.flat(), ...privateEvents];
-    return events.sort((a, b) => a.startDate - b.startDate);
-  },
+    .take(eventLimit + 1);
+  const courseEvents = await Promise.all(
+    courses.map(({ _id: courseId }) =>
+      ctx.db
+        .query("calendarEvents")
+        .withIndex("by_courseId_visibility_startDate", (q) =>
+          q
+            .eq("courseId", courseId)
+            .eq("visibility", "course")
+            .gte("startDate", from)
+            .lt("startDate", to),
+        )
+        .take(eventLimit + 1),
+    ),
+  );
+  const sources = [...courseEvents, privateEvents];
+  const events = sources
+    .flatMap((source) => source.slice(0, eventLimit))
+    .sort((a, b) => a.startDate - b.startDate);
+  return {
+    events: events.slice(0, maxReturnedEvents),
+    coursesTruncated,
+    truncated:
+      coursesTruncated ||
+      events.length > maxReturnedEvents ||
+      sources.some((source) => source.length > eventLimit),
+  };
+}
+
+// Older clients subscribe to an array under this name.
+export const getCalendar = query({
+  args: rangeArgs,
+  returns: v.array(schema.doc("calendarEvents")),
+  handler: async (ctx, range) => (await loadCalendar(ctx, range)).events,
+});
+
+export const getCalendarRange = query({
+  args: rangeArgs,
+  returns: v.object({
+    events: v.array(schema.doc("calendarEvents")),
+    truncated: v.boolean(),
+    coursesTruncated: v.boolean(),
+  }),
+  handler: loadCalendar,
 });
 
 const eventId = v.id("calendarEvents");
+
+export const getEvent = query({
+  args: { id: eventId },
+  returns: v.union(schema.doc("calendarEvents"), v.null()),
+  handler: async (ctx, { id }) => {
+    const { user } = await getCurrentUser(ctx);
+    const event = await ctx.db.get("calendarEvents", id);
+    if (!event) return null;
+    if (event.visibility === "private")
+      return event.createdBy === user._id ? event : null;
+    if (
+      !event.courseId ||
+      !(await isParticipant(ctx, event.courseId, user._id))
+    )
+      return null;
+    return event;
+  },
+});
+
 const times = { startDate: v.number(), endDate: v.number() };
 
 function validateTimes(

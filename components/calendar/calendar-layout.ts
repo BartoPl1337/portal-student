@@ -17,7 +17,7 @@ export const categories = [
   { name: "Wydarzenia uczelniane", color: "light-dark(#632889, #d4a9ff)" },
 ];
 
-export function category(event: CalendarEvent) {
+export function category(event: Pick<CalendarEvent, "visibility" | "type">) {
   if (event.visibility === "private") {
     return categories[1];
   }
@@ -34,6 +34,16 @@ export function eventTimestamp(day: string, time: string) {
   if (format(value, "yyyy-MM-dd'T'HH:mm", options) !== day + "T" + time)
     throw new Error("Nieprawidłowa godzina w strefie Europe/Warsaw");
   return value.getTime();
+}
+
+// Some hours are skipped when daylight saving time starts.
+export function timeExists(day: string, time: string) {
+  try {
+    eventTimestamp(day, time);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function gridDateTime(timestamp: number) {
@@ -100,12 +110,20 @@ export function calendarRange(entries: CalendarEvent[], fit: boolean) {
   return { start, end: Math.max(start + 6, last) };
 }
 
-export function eventDay(event: CalendarEvent) {
-  return format(event.startDate, "yyyy-MM-dd", options);
+export function eventDayAt(timestamp: number) {
+  return format(timestamp, "yyyy-MM-dd", options);
+}
+
+export function eventTimeAt(timestamp: number) {
+  return format(timestamp, "HH:mm", options);
+}
+
+export function eventDay(event: Pick<CalendarEvent, "startDate">) {
+  return eventDayAt(event.startDate);
 }
 
 export function eventStart(event: CalendarEvent) {
-  return format(event.startDate, "HH:mm", options);
+  return eventTimeAt(event.startDate);
 }
 
 export function eventEnd(event: CalendarEvent) {

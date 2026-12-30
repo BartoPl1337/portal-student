@@ -12,9 +12,11 @@ import type * as admin from "../admin.js";
 import type * as auth from "../auth.js";
 import type * as calendar from "../calendar.js";
 import type * as courses from "../courses.js";
+import type * as favorites from "../favorites.js";
 import type * as helpers_auth from "../helpers/auth.js";
 import type * as helpers_courses from "../helpers/courses.js";
 import type * as http from "../http.js";
+import type * as search from "../search.js";
 import type * as seed from "../seed.js";
 
 import type {
@@ -28,9 +30,11 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   calendar: typeof calendar;
   courses: typeof courses;
+  favorites: typeof favorites;
   "helpers/auth": typeof helpers_auth;
   "helpers/courses": typeof helpers_courses;
   http: typeof http;
+  search: typeof search;
   seed: typeof seed;
 }>;
 

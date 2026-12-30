@@ -16,7 +16,7 @@ import { Deadlines } from "./deadlines";
 export default function Dashboard() {
   const { setDay, open, today, clock, todayLabel } = usePortal();
 
-  const { events: entries, isLoading } = useCalendarEvents("today");
+  const { events: entries, isLoading, truncated } = useCalendarEvents("today");
   return (
     <>
       <div className={cn(heading, "flex items-center gap-2.5")}>
@@ -26,11 +26,17 @@ export default function Dashboard() {
             <Clock3 className="w-4 mobile:hidden" />
             {clock}
             <span className="size-[3px] rounded-full bg-current" />
-            Pozostałe wydarzenia:{" "}
-            {
-              entries.filter((entry) => !eventIsPast(entry, today, clock))
-                .length
-            }
+            {truncated ? (
+              <span role="status">Plan dnia jest niepełny</span>
+            ) : (
+              <span>
+                Pozostałe wydarzenia:{" "}
+                {isLoading
+                  ? "…"
+                  : entries.filter((entry) => !eventIsPast(entry, today, clock))
+                      .length}
+              </span>
+            )}
           </div>
         </div>
         <Button
@@ -64,6 +70,10 @@ export default function Dashboard() {
           </div>
           {isLoading ? (
             <p className="py-6 text-dim">Wczytywanie wydarzeń…</p>
+          ) : truncated && !entries.length ? (
+            <p className="py-6 text-dim">
+              Nie ma wydarzeń w dostępnej części planu.
+            </p>
           ) : (
             <Agenda entries={entries} />
           )}
@@ -71,7 +81,7 @@ export default function Dashboard() {
         <Deadlines />
       </div>
       <div className="mt-[21px] flex flex-wrap items-center gap-3.5 border-t border-rule pt-[15px] compact:mt-3 compact:gap-[9px] compact:pt-3 short:mt-2.5 short:pt-2.5 mobile:hidden expanded:[@media(height>760px)]:hidden">
-        <b>Ostatnie pokoje</b>
+        <b>Twoje pokoje</b>
         <Shortcuts />
       </div>
     </>

@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { FileText } from "lucide-react";
 import { usePortal } from "@/components/layout/portal-context";
 import { FavoriteButton } from "./favorite-button";
+import { MaterialDetails } from "./material-details";
 import { Materials } from "../courses/types";
 
 export function MaterialRow({
@@ -22,21 +23,7 @@ export function MaterialRow({
         onClick={() =>
           open({
             title: material.title,
-            body: (
-              <>
-                <small>{material.description}</small>
-                <p>{material.uploadedByName}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button asChild variant="primary">
-                    <a href={material.fileUrl} target="_blank" rel="noopener">
-                      <FileText />
-                      Otwórz PDF
-                    </a>
-                  </Button>
-                  <FavoriteButton file={material} full />
-                </div>
-              </>
-            ),
+            body: <MaterialDetails file={material} />,
           })
         }
       >

@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { useCalendarEvents } from "./use-calendar-events";
 import type { CalendarEvent } from "./types";
 import { Pencil } from "lucide-react";
 import { category, eventDay, eventTime, eventDetail } from "./calendar-layout";
@@ -9,10 +8,14 @@ import { cn } from "@/lib/utils";
 import { EventForm } from "./event-form";
 import { card } from "./detail-styles";
 
-export function CalendarDetails({ id }: { id?: CalendarEvent["_id"] }) {
+export function CalendarDetails({
+  entry,
+  isLoading,
+}: {
+  entry?: CalendarEvent;
+  isLoading?: boolean;
+}) {
   const { open } = usePortal();
-  const { events, isLoading } = useCalendarEvents();
-  const entry = events.find((item) => item._id === id);
   if (isLoading) return <div className={card}>Wczytywanie wydarzeń…</div>;
   if (!entry)
     return (

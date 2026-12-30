@@ -1,38 +1,68 @@
-import { dateLabel } from "@/lib/calendar-dates";
-import { useCalendarEvents } from "@/components/calendar/use-calendar-events";
-import { eventDay, eventStart } from "@/components/calendar/calendar-layout";
-import { field, row } from "@/components/shared/portal-styles";
-import { useState } from "react";
+import { useConvexAuth, useQuery_experimental as useQuery } from "convex/react";
 import Link from "next/link";
-import { navigation, news, rooms } from "@/components/data/portal-data";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { EventPreview } from "@/components/calendar/event-preview";
+import { eventDayAt, eventTimeAt } from "@/components/calendar/calendar-layout";
+import { useCourses } from "@/components/courses/use-courses";
+import { navigation, news } from "@/components/data/portal-data";
+import { field, row } from "@/components/shared/portal-styles";
+import { Button } from "@/components/ui/button";
+import { api } from "@/convex/_generated/api";
+import { dateLabel } from "@/lib/calendar-dates";
 import { usePortal } from "./portal-context";
 
 export function SearchResults() {
-  const { setDay } = usePortal();
-  const { events } = useCalendarEvents();
+  const { focusEvent, open } = usePortal();
+  const router = useRouter();
+  const { isAuthenticated } = useConvexAuth();
+  const { courses, truncated } = useCourses();
   const [query, setQuery] = useState("");
-  const items: { label: string; href: string; day?: string }[] = [
-    ...navigation,
-    ...rooms.flatMap((room, index) =>
-      [room.name, ...room.files.map((file) => file.name)].map((label) => ({
-        label,
-        href: `/courses?room=${index}`,
-      })),
-    ),
-    ...news.map(({ title: label }, index) => ({
-      label,
+  const term = query.trim();
+  const [searched, setSearched] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSearched(term), 250);
+    return () => clearTimeout(timer);
+  }, [term]);
+  const search = useQuery({
+    query: api.search.searchPortal,
+    args: isAuthenticated && searched.length >= 2 ? { term: searched } : "skip",
+  });
+  const searching =
+    term.length >= 2 && (term !== searched || search.status === "pending");
+  const found =
+    term === searched && search.status === "success" ? search.data : undefined;
+
+  const local = [
+    ...navigation.map(({ label, href }) => ({ key: href, label, href })),
+    ...courses.map(({ _id, name }) => ({
+      key: _id,
+      label: name,
+      href: `/courses?room=${_id}`,
+    })),
+    ...news.map(({ title }, index) => ({
+      key: `news-${index}`,
+      label: title,
       href: `/announcements#news-${index}`,
     })),
-    ...events.map((entry) => ({
-      label: `${entry.title} · ${dateLabel(eventDay(entry))}, ${eventStart(entry)}`,
-      href: "/calendar",
-      day: eventDay(entry),
+  ].filter(({ label }) =>
+    label.toLocaleLowerCase("pl-PL").includes(term.toLocaleLowerCase("pl-PL")),
+  );
+  const items = [
+    ...local,
+    ...(found?.materials ?? []).map(({ _id, title, courseId, courseName }) => ({
+      key: _id,
+      label: `${title} · ${courseName}`,
+      href: `/courses?room=${courseId}&material=${_id}`,
     })),
   ];
-  const term = query.trim().toLowerCase();
-  const matches = items.filter((item) =>
-    item.label.toLowerCase().includes(term),
-  );
+  const status = searching
+    ? "Szukanie…"
+    : term.length >= 2 && search.status === "error"
+      ? "Nie udało się przeszukać plików i wydarzeń."
+      : !items.length && !found?.events.length
+        ? "Brak wyników."
+        : undefined;
   return (
     <>
       <input
@@ -43,19 +73,31 @@ export function SearchResults() {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      {matches.map((item, index) => (
-        <Link
-          className={row}
-          key={index}
-          href={item.href}
-          onClick={() => {
-            if (item.day !== undefined) setDay(item.day);
-          }}
-        >
+      {items.map((item) => (
+        <Link className={row} key={item.key} href={item.href}>
           {item.label}
         </Link>
       ))}
-      {!matches.length && <p>Brak wyników.</p>}
+      {found?.events.map((event) => (
+        <Button
+          variant="row"
+          key={event._id}
+          onClick={() => {
+            focusEvent(event);
+            open({ title: "Szczegóły", body: <EventPreview id={event._id} /> });
+            router.push("/calendar");
+          }}
+        >
+          {event.title} · {dateLabel(eventDayAt(event.startDate))},{" "}
+          {eventTimeAt(event.startDate)}
+        </Button>
+      ))}
+      {status && <p role="status">{status}</p>}
+      {(truncated || found?.coursesTruncated) && (
+        <p className="text-dim">
+          Wyszukiwanie obejmuje tylko część Twoich kursów.
+        </p>
+      )}
     </>
   );
 }

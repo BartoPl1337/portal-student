@@ -2,17 +2,17 @@ import { Tabs } from "radix-ui";
 import { MaterialList } from "@/components/materials/material-list";
 import { AnnouncementList } from "./announcement-list";
 import { GradeList } from "./grade-list";
-import { useRoomAnnouncement } from "./use-room-announcement";
+import { useRoomAnnouncements } from "./use-room-announcements";
 import type { Course } from "./types";
 
 export function RoomTabs({
   course,
   showAnnouncement,
 }: {
-  course: Pick<Course, "_id" | "name" | "teacherName">;
+  course: Pick<Course, "_id">;
   showAnnouncement: boolean;
 }) {
-  const { unread } = useRoomAnnouncement(course);
+  const { unread } = useRoomAnnouncements(course._id);
 
   return (
     <Tabs.Root defaultValue={showAnnouncement ? "Ogłoszenia" : "Materiały"}>
@@ -40,10 +40,10 @@ export function RoomTabs({
         <MaterialList courseId={course._id} />
       </Tabs.Content>
       <Tabs.Content value="Ogłoszenia">
-        <AnnouncementList course={course} />
+        <AnnouncementList courseId={course._id} />
       </Tabs.Content>
       <Tabs.Content value="Moje oceny">
-        <GradeList courseName={course.name} />
+        <GradeList courseId={course._id} />
       </Tabs.Content>
     </Tabs.Root>
   );

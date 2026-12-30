@@ -1,7 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { useMutation } from "convex/react";
-import { api } from "@/convex/_generated/api";
-import { toast } from "sonner";
+import { DeleteEventButton } from "@/components/calendar/delete-event-button";
 import type { CalendarEvent } from "@/components/calendar/types";
 import {
   eventTime,
@@ -13,18 +11,9 @@ import { dateLabel } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
 
 export function EventDetails({ entry }: { entry: CalendarEvent }) {
-  const { open, setDay } = usePortal();
-  const deleteEvent = useMutation(api.calendar.deleteEvent);
+  const { setDay } = usePortal();
   const day = eventDay(entry),
     detail = eventDetail(entry);
-  async function remove() {
-    try {
-      await deleteEvent({ id: entry._id });
-      open(null);
-    } catch {
-      toast.error("Nie udało się usunąć wydarzenia.");
-    }
-  }
   return (
     <>
       <p>
@@ -33,9 +22,7 @@ export function EventDetails({ entry }: { entry: CalendarEvent }) {
         {detail}
       </p>
       {entry.visibility === "private" ? (
-        <Button variant="chip" onClick={remove}>
-          Usuń własne wydarzenie
-        </Button>
+        <DeleteEventButton id={entry._id} />
       ) : entry.courseId ? (
         <Button asChild variant="primary">
           <Link href={`/courses?room=${entry.courseId}`}>Otwórz pokój</Link>
