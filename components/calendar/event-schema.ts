@@ -6,6 +6,7 @@ const skippedTime = "Ta godzina nie istnieje tego dnia z powodu zmiany czasu.";
 const endTime = z.iso.time({
   precision: -1,
   error: "Podaj godzinę zakończenia.",
+  abort: true,
 });
 
 export const eventSchema = (
@@ -21,16 +22,20 @@ export const eventSchema = (
         .min(1, "Podaj nazwę wydarzenia.")
         .max(65, "Nazwa może mieć najwyżej 65 znaków."),
       day: z.iso
-        .date("Wybierz dzień.")
-        .refine(
-          (day) => day >= "0002-01-01" && day <= "9998-12-31",
-          "Wybierz poprawny rok.",
-        )
+        .date({ error: "Wybierz dzień.", abort: true })
+        .refine((day) => day >= "0002-01-01" && day <= "9998-12-31", {
+          error: "Wybierz poprawny rok.",
+          abort: true,
+        })
         .refine(
           (day) => day >= today || day === original?.day,
           "Wybierz dzisiejszą lub późniejszą datę.",
         ),
-      start: z.iso.time({ precision: -1, error: "Podaj godzinę rozpoczęcia." }),
+      start: z.iso.time({
+        precision: -1,
+        error: "Podaj godzinę rozpoczęcia.",
+        abort: true,
+      }),
       end: original?.end === "" ? endTime.or(z.literal("")) : endTime,
     })
     .refine(
