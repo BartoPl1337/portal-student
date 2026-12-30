@@ -39,16 +39,14 @@ export function CalendarGrid({
   calendar,
   inspect,
   edit,
-  select,
 }: {
   zoomed: boolean;
   calendar: CalendarView;
   inspect: (entry: CalendarEvent) => void;
   edit: (date: string, minute?: number) => void;
-  select: (id: string) => void;
 }) {
   const { mobile, entries, isLoading, active, hiddenDays, monthly } = calendar;
-  const { view, setView, day, setDay, today, clock } = usePortal();
+  const { view, setView, day, setDay, today, clock, select } = usePortal();
   const [height, setHeight] = useState(0);
   const viewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -150,7 +148,6 @@ export function CalendarGrid({
           if (monthly) {
             setDay(localDay(date));
             setView("Dzień");
-            select("");
           } else edit(localDay(date), date.getHours() * 60 + date.getMinutes());
         }}
         events={entries.map((item) => {

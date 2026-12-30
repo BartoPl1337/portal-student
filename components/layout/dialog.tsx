@@ -3,14 +3,15 @@ import { sectionHeader } from "@/components/shared/portal-styles";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { type Modal } from "./portal-context";
 
 export function Dialog({
-  modal,
+  title,
+  preferences = false,
   close,
   children,
 }: {
-  modal: Modal;
+  title: string;
+  preferences?: boolean;
   close: () => void;
   children: ReactNode;
 }) {
@@ -24,7 +25,7 @@ export function Dialog({
       aria-labelledby="caption"
       className={cn(
         "fixed inset-0 z-5 m-auto overflow-auto rounded-[23px] border border-edge bg-solid/94 text-ink shadow-[0_28px_90px_#0005,inset_0_1px_2px_#ffffff42] backdrop-filter-(--glass) [scrollbar-width:thin] motion-safe:open:animate-portal motion-safe:open:[animation-duration:180ms] [&_p]:mt-3.5 [&_p]:mb-[18px] [&_p]:wrap-anywhere [&_p]:whitespace-pre-line",
-        modal.body
+        !preferences
           ? "max-h-[90%] w-[min(450px,94%)] p-6 backdrop:bg-[#01071942] backdrop:backdrop-blur-[4px]"
           : "mr-[3%] max-h-[95%] w-[min(392px,94%)] p-[22px] backdrop:bg-[#0000000a] mobile:m-auto mobile:max-h-[94%] mobile:p-[17px]",
       )}
@@ -42,9 +43,9 @@ export function Dialog({
           close();
       }}
     >
-      <div className={cn(sectionHeader, modal.body ? "mb-[18px]" : "mb-1.5")}>
+      <div className={cn(sectionHeader, preferences ? "mb-1.5" : "mb-[18px]")}>
         <h2 className="min-w-0 wrap-anywhere" id="caption">
-          {modal.title}
+          {title}
         </h2>
         <Button
           variant="icon-round"

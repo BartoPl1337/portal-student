@@ -18,6 +18,7 @@ import { usePreferences } from "@/components/settings/use-preferences";
 import { Portal, usePortalState } from "./portal-context";
 import { Dialog } from "./dialog";
 import { SearchResults } from "./search-results";
+import { LatestRoomNotice } from "./latest-room-notice";
 
 export default function SidebarWrapper({
   children,
@@ -46,9 +47,7 @@ export default function SidebarWrapper({
           <Link className={row} href="/messages">
             Nieprzeczytane wiadomości: {unreadMessages}
           </Link>
-          <Link href="/courses?room=0" className={row}>
-            Algorytmy · 2 nowe pliki
-          </Link>
+          <LatestRoomNotice />
           <Button variant="row" onClick={() => notice(news[0])}>
             {news[0].title}
           </Button>
@@ -59,6 +58,7 @@ export default function SidebarWrapper({
     function shortcut(event: KeyboardEvent) {
       if (
         modal ||
+        document.querySelector("dialog[open]") ||
         !(event.ctrlKey || event.metaKey) ||
         (event.target as Element).matches("input,select,textarea")
       )
@@ -148,7 +148,12 @@ export default function SidebarWrapper({
           </main>
         </div>
         {modal && (
-          <Dialog key={modal.title} modal={modal} close={close}>
+          <Dialog
+            key={modal.title}
+            title={modal.title}
+            preferences={!modal.body}
+            close={close}
+          >
             {modal.body ?? <PreferencesPanel {...preferences} close={close} />}
           </Dialog>
         )}

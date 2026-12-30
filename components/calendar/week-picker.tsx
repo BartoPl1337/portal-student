@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { dateLabel, formatDate, weekOf } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
 
-export function WeekPicker({ select }: { select: (id: string) => void }) {
+export function WeekPicker() {
   const { day, setDay, today } = usePortal();
   const week = weekOf(day);
   return (
@@ -12,10 +12,7 @@ export function WeekPicker({ select }: { select: (id: string) => void }) {
           key={date}
           aria-label={dateLabel(date)}
           aria-pressed={day === date}
-          onClick={() => {
-            setDay(date);
-            select("");
-          }}
+          onClick={() => setDay(date)}
           className="group flex-col justify-center gap-0 rounded-xl py-0 text-[12px] text-dim mobile:text-xs"
         >
           {formatDate(date, { weekday: "short" }).replace(".", "")}

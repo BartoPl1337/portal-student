@@ -12,9 +12,10 @@ function subscribeMobile(refresh: () => void) {
   return () => media.removeEventListener("change", refresh);
 }
 
-export function useCalendarView(hidden: string[], selected: string) {
-  const { day, view, today, clock } = usePortal();
-  const { events, truncated, isLoading } = useCalendarEvents();
+export function useCalendarView() {
+  const { day, view, today, clock, selected, hidden } = usePortal();
+  const { events, truncated, coursesTruncated, isLoading } =
+    useCalendarEvents();
   const weekly = view === "Tydzień";
   const monthly = view === "Miesiąc";
   const week = weekOf(day);
@@ -46,6 +47,15 @@ export function useCalendarView(hidden: string[], selected: string) {
     (monthly
       ? entries.find((item) => eventDay(item).slice(0, 7) === day.slice(0, 7))
       : entries[0]);
-  return { mobile, entries, truncated, isLoading, active, hiddenDays, monthly };
+  return {
+    mobile,
+    entries,
+    truncated,
+    coursesTruncated,
+    isLoading,
+    active,
+    hiddenDays,
+    monthly,
+  };
 }
 export type CalendarView = ReturnType<typeof useCalendarView>;

@@ -1,16 +1,27 @@
-import { ConvexError } from "convex/values";
-import type { Id } from "../_generated/dataModel";
-import { QueryCtx } from "../_generated/server";
+import { ConvexError, v } from "convex/values";
+import type { Doc, Id } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
 import { authComponent } from "../auth";
 import { getCurrentUser } from "./auth";
+import schema from "../schema";
 
-export async function getUserParticipations(ctx: QueryCtx, userId?: string) {
-  const id = userId ?? (await getCurrentUser(ctx)).user._id;
+// Bound fan-out for the calendar, search and room overview.
+const enrollmentLimit = 200;
 
-  return ctx.db
+export async function getUserCourses(ctx: QueryCtx, userId: string) {
+  const rows = await ctx.db
     .query("courseParticipants")
-    .withIndex("by_userId", (q) => q.eq("userId", id))
-    .take(100);
+    .withIndex("by_userId", (q) => q.eq("userId", userId))
+    .take(enrollmentLimit + 1);
+  const ids = new Set(rows.slice(0, enrollmentLimit).map((p) => p.courseId));
+  // An enrollment can outlive its course.
+  const courses = await Promise.all(
+    [...ids].map((id) => ctx.db.get("courses", id)),
+  );
+  return {
+    courses: courses.filter((course) => course !== null),
+    truncated: rows.length > enrollmentLimit,
+  };
 }
 
 export async function isParticipant(
@@ -24,7 +35,7 @@ export async function isParticipant(
       q.eq("courseId", courseId).eq("userId", userId),
     )
     .first();
-  return row !== null;
+  return row !== null && (await ctx.db.get("courses", courseId)) !== null;
 }
 
 export async function requireParticipant(
@@ -46,4 +57,22 @@ export async function getUserNames(ctx: QueryCtx, userIds: string[]) {
       }),
     ),
   );
+}
+
+export const materialWithUploader = schema
+  .doc("courseResources")
+  .extend({ uploadedByName: v.string() });
+
+export async function withUploaderNames(
+  ctx: QueryCtx,
+  files: Doc<"courseResources">[],
+) {
+  const names = await getUserNames(
+    ctx,
+    files.map((file) => file.uploadedBy),
+  );
+  return files.map((file) => ({
+    ...file,
+    uploadedByName: names.get(file.uploadedBy) ?? "Nieznany prowadzący",
+  }));
 }

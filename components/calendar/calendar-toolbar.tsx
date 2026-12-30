@@ -18,25 +18,19 @@ import { addDays } from "@/lib/calendar-dates";
 import { usePortal } from "@/components/layout/portal-context";
 
 export function CalendarToolbar({
-  hidden,
-  hide,
   zoomed,
   setZoomed,
   collapsed,
   setCollapsed,
-  select,
   edit,
 }: {
-  hidden: string[];
-  hide: (value: string[]) => void;
   zoomed: boolean;
   setZoomed: (value: boolean) => void;
   collapsed: boolean;
   setCollapsed: (value: boolean) => void;
-  select: (id: string) => void;
   edit: (day: string) => void;
 }) {
-  const { day, setDay, today, view, setView } = usePortal();
+  const { day, setDay, today, view, setView, hidden, hide } = usePortal();
   const [filters, showFilters] = useState(false);
   const weekly = view === "Tydzień";
   const monthly = view === "Miesiąc";
@@ -46,7 +40,6 @@ export function CalendarToolbar({
         ? monthStart(day, offset)
         : addDays(day, offset * (weekly ? 7 : 1)),
     );
-    select("");
   }
   const zoomLabel = zoomed ? "Dopasuj do ekranu" : "Powiększ siatkę";
   const panelLabel = collapsed
@@ -63,10 +56,7 @@ export function CalendarToolbar({
                 variant="segment"
                 key={label}
                 aria-pressed={view === label}
-                onClick={() => {
-                  setView(label);
-                  select("");
-                }}
+                onClick={() => setView(label)}
                 className="rounded-lg px-3 py-1.5 font-semibold text-dim mobile:px-2"
               >
                 {label}
@@ -116,10 +106,7 @@ export function CalendarToolbar({
         <Button
           variant="chip"
           className="mobile:px-2 mobile:py-2 mobile:text-xs"
-          onClick={() => {
-            setDay(today);
-            select("");
-          }}
+          onClick={() => setDay(today)}
         >
           Dziś
         </Button>

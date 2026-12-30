@@ -17,7 +17,7 @@ export const categories = [
   { name: "Wydarzenia uczelniane", color: "light-dark(#632889, #d4a9ff)" },
 ];
 
-export function category(event: CalendarEvent) {
+export function category(event: Pick<CalendarEvent, "visibility" | "type">) {
   if (event.visibility === "private") {
     return categories[1];
   }
@@ -118,7 +118,7 @@ export function eventTimeAt(timestamp: number) {
   return format(timestamp, "HH:mm", options);
 }
 
-export function eventDay(event: CalendarEvent) {
+export function eventDay(event: Pick<CalendarEvent, "startDate">) {
   return eventDayAt(event.startDate);
 }
 
