@@ -12,13 +12,18 @@ const siteUrl = process.env.SITE_URL!;
 // as well as helper methods for general use.
 export const authComponent = createClient<DataModel>(components.betterAuth);
 
-export const createAuth = (ctx: GenericCtx<DataModel>) => {
+// Public sign-up stays disabled. Only internal functions may allow it.
+export const createAuth = (
+  ctx: GenericCtx<DataModel>,
+  { allowSignUp = false }: { allowSignUp?: boolean } = {},
+) => {
   return betterAuth({
     baseURL: siteUrl,
     database: authComponent.adapter(ctx),
     // Configure simple, non-verified email/password to get started
     emailAndPassword: {
       enabled: true,
+      disableSignUp: !allowSignUp,
       requireEmailVerification: false,
     },
     plugins: [

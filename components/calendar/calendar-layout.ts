@@ -1,4 +1,4 @@
-import { minutes } from "@/lib/calendar-dates";
+import { addDays, minutes, weekOf } from "@/lib/calendar-dates";
 import type { CalendarEvent } from "./types";
 import { format, parseISO } from "date-fns";
 import { tz } from "@date-fns/tz";
@@ -68,6 +68,15 @@ export function monthStart(day: string, offset = 0) {
   const date = new Date(day);
   date.setUTCMonth(date.getUTCMonth() + offset, 1);
   return date.toISOString().slice(0, 10);
+}
+
+// The month grid shows full weeks, including days of adjacent months.
+export function monthGridRange(day: string) {
+  const lastDay = addDays(monthStart(day, 1), -1);
+  return {
+    from: weekOf(monthStart(day))[0],
+    to: addDays(weekOf(lastDay)[6], 1),
+  };
 }
 
 // Leave enough room to move an isolated event without stretching it across the day.
